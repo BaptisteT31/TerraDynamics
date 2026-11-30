@@ -13,10 +13,10 @@ import numpy as np
 from PIL import Image
 
 from . import __version__
-from .assets import DEFAULT_SCENARIO, SCENARIOS, sha256, verified_sources
-from .climate import NativeGrid, read_temperature
+from .assets import DEFAULT_MODEL, DEFAULT_SCENARIO, MODELS, SCENARIOS, sha256, source_prefix, verified_sources
+from .climate import ANNUAL_IDS, MONTHLY_IDS, NativeGrid, read_temperature
 
-RECIPE = "native-cell-monthly-1"
+RECIPE = "native-cell-monthly-and-annual-3"
 WIDTH, HEIGHT = 1024, 512
 SCALE = [
     (-55, "#293a87"), (-40, "#305ec7"), (-25, "#318bc9"),
@@ -25,13 +25,28 @@ SCALE = [
 ]
 
 
-def active_path(root, scenario):
-    name = "active.json" if scenario == DEFAULT_SCENARIO else f"active-{scenario}.json"
-    return root / name
+def active_path(root, scenario, model):
+    if model != DEFAULT_MODEL:
+        return root / f"active-{model.lower()}-{scenario}.json"
+    return root / ("active.json" if scenario == DEFAULT_SCENARIO else f"active-{scenario}.json")
 
 
-def product_id(scenario):
-    return f"miroc6-tas-{scenario}-2100"
+def product_id(scenario, model, legacy=False):
+    interval = "2100" if legacy else f"{ANNUAL_IDS[0]}-{ANNUAL_IDS[-1]}"
+    return f"{model.lower()}-tas-{scenario}-{interval}"
+
+
+def frame_period(frame):
+    return frame.get("period", "monthly")
+
+
+def source_licence(metadata):
+    licence = metadata["license"].lower().replace("-", " ")
+    if "creative commons attribution sharealike 4.0" in licence:
+        return "CC-BY-SA-4.0"
+    if "creative commons attribution 4.0" in licence:
+        return "CC-BY-4.0"
+    raise ValueError("Unrecognized licence in the pinned source metadata")
 
 
 def json_bytes(value):
@@ -46,7 +61,7 @@ def write_frame(path, grid, values):
     breaks, colors = zip(*SCALE)
     rgb = np.array([list(bytes.fromhex(color[1:])) for color in colors])
     rgba = np.zeros((HEIGHT, WIDTH, 4), dtype=np.uint8)
-    present = np.isfinite(cells)
+    present = grid.contains_latitude(latitudes[:, None]) & np.isfinite(cells)
     for channel in range(3):
         rgba[:, :, channel][present] = np.rint(
             np.interp(cells[present], breaks, rgb[:, channel])
@@ -55,8 +70,8 @@ def write_frame(path, grid, values):
     Image.fromarray(rgba).save(path, optimize=True)
 
 
-def build_product(cache, data_root, scenario=DEFAULT_SCENARIO):
-    assets = verified_sources(cache, scenario)
+def build_product(cache, data_root, scenario=DEFAULT_SCENARIO, model=DEFAULT_MODEL):
+    assets = verified_sources(cache, scenario, model)
     software = {"terradynamics": __version__}
     software.update({name: version(name) for name in ("numpy", "cftime", "numcodecs", "Pillow")})
     digest = hashlib.sha256(json_bytes([RECIPE, software, assets])).hexdigest()
@@ -65,7 +80,7 @@ def build_product(cache, data_root, scenario=DEFAULT_SCENARIO):
     builds.mkdir(exist_ok=True)
     target = builds / digest
     if not target.is_dir():
-        grid, values, frames, source, calendar = read_temperature(cache, scenario)
+        grid, values, frames, source, calendar = read_temperature(cache, scenario, model)
         with TemporaryDirectory(prefix=".build-", dir=builds) as pending:
             staging = Path(pending) / "product"
             staging.mkdir()
@@ -77,8 +92,8 @@ def build_product(cache, data_root, scenario=DEFAULT_SCENARIO):
                 write_frame(staging / name, grid, kelvin)
                 average = grid.global_mean(kelvin)
                 frame.update(image=name, global_mean_c=None if average is None else round(average, 2))
-            model = {
-                "id": "MIROC6",
+            model_info = {
+                "id": model,
                 "member": source["variant_label"],
                 "grid_label": source["grid_label"],
                 "native_grid": source["grid"],
@@ -86,29 +101,38 @@ def build_product(cache, data_root, scenario=DEFAULT_SCENARIO):
                 "shape": [int(grid.lat.size), int(grid.lon.size)],
             }
             manifest = {
-                "schema_version": 1,
-                "id": product_id(scenario),
+                "schema_version": 2,
+                "id": product_id(scenario, model),
                 "revision": digest,
                 "built_at": datetime.now(timezone.utc).isoformat(),
                 "recipe": RECIPE,
                 "software": software,
                 "status": "physical_model_projection",
                 "scenario": {"id": scenario, "label": SCENARIOS[scenario]},
-                "model": model,
+                "model": model_info,
                 "variable": {"id": "tas", "height_m": 2, "units": "°C",
-                             "source_units": "K", "calendar": calendar, "frequency": "monthly"},
+                             "source_units": "K", "calendar": calendar,
+                             "frequencies": ["annual", "monthly"]},
+                "annual_mean_method": "weight native monthly means by the duration of their CF time bounds",
+                "time_order_method": "sort by decoded time while preserving original source indices",
                 "render": {"size": [WIDTH, HEIGHT], "bounds": [-180, -90, 180, 90],
                            "crs": "EPSG:4326", "palette": SCALE,
                            "method": "colorize the native containing cell"},
                 "point_method": "return the value of the native cell containing the selected coordinates",
-                "global_mean_method": "spherical area-weighted mean from source cell bounds",
+                "global_mean_method": "spherical area-weighted mean over valid cells using published bounds",
+                "spatial_support": {
+                    "latitude_bounds": [float(grid.lat_bounds[0, 0]), float(grid.lat_bounds[-1, 1])],
+                    "coverage_fraction": float(np.diff(np.sin(np.deg2rad(
+                        grid.lat_bounds[[0, -1], [0, 1]])))[0] / 2),
+                },
                 "frames": frames,
                 "sources": {
                     "cmip6": {
-                        "licence": "CC-BY-SA-4.0",
+                        "licence": source_licence(source),
                         "tracking_id": source["tracking_id"],
-                        "version": "v20190627",
-                        "documentation": "https://gmd.copernicus.org/articles/12/2727/2019/",
+                        "version": assets[f"{source_prefix(scenario, model)}-meta.json"]["url"].split("/")[-2],
+                        "documentation": MODELS[model],
+                        "further_information": source.get("further_info_url"),
                         "access": "https://registry.opendata.aws/cmip6/",
                         "terms": "https://www.wcrp-cmip.org/cmip-data-citation-and-licenses/",
                     },
@@ -127,12 +151,12 @@ def build_product(cache, data_root, scenario=DEFAULT_SCENARIO):
             except OSError:
                 if not target.is_dir():
                     raise
-    product = PilotProduct.load(target, scenario)
+    product = PilotProduct.load(target, scenario, model)
     with NamedTemporaryFile(mode="wb", dir=data_root, prefix=".active-", delete=False) as pointer:
         pending_pointer = Path(pointer.name)
         pointer.write(json_bytes({"revision": digest}))
     try:
-        pending_pointer.replace(active_path(data_root, scenario))
+        pending_pointer.replace(active_path(data_root, scenario, model))
     finally:
         pending_pointer.unlink(missing_ok=True)
     return product.manifest
@@ -146,14 +170,20 @@ class PilotProduct:
     kelvin: np.ndarray
 
     @classmethod
-    def load(cls, path, scenario=DEFAULT_SCENARIO):
+    def load(cls, path, scenario=DEFAULT_SCENARIO, model=DEFAULT_MODEL):
         manifest = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
         frames = manifest["frames"]
-        months = [f"2100-{month:02}" for month in range(1, 13)]
-        if [item["id"] for item in frames] != months:
-            raise ValueError("Invalid prepared product month catalogue")
-        required = ["grid.npz", "coastline.geojson", *(f"tas-{month}.png" for month in months)]
-        if (manifest["schema_version"] != 1 or manifest["id"] != product_id(scenario)
+        schema = manifest["schema_version"]
+        legacy = schema == 1 and model == DEFAULT_MODEL
+        expected = MONTHLY_IDS if legacy else ANNUAL_IDS + MONTHLY_IDS
+        if tuple(item["id"] for item in frames) != expected:
+            raise ValueError("Invalid prepared product frame catalogue")
+        if not legacy and [item.get("period") for item in frames] != (
+                ["annual"] * len(ANNUAL_IDS) + ["monthly"] * len(MONTHLY_IDS)):
+            raise ValueError("Invalid prepared product time frequencies")
+        required = ["grid.npz", "coastline.geojson", *(f"tas-{frame}.png" for frame in expected)]
+        if (not (legacy or schema == 2) or manifest["id"] != product_id(scenario, model, legacy)
+                or manifest["model"]["id"] != model
                 or manifest["scenario"] != {"id": scenario, "label": SCENARIOS[scenario]}
                 or manifest["revision"] != path.name
                 or set(required) != set(manifest["outputs"])):
@@ -169,32 +199,40 @@ class PilotProduct:
         return cls(path, manifest, grid, kelvin)
 
     @classmethod
-    def active(cls, data_root, scenario=DEFAULT_SCENARIO):
-        revision = json.loads(active_path(data_root, scenario).read_text(encoding="utf-8"))["revision"]
+    def active(cls, data_root, scenario=DEFAULT_SCENARIO, model=DEFAULT_MODEL):
+        revision = json.loads(active_path(data_root, scenario, model).read_text(encoding="utf-8"))["revision"]
         if len(revision) != 64 or any(symbol not in "0123456789abcdef" for symbol in revision):
             raise ValueError("Invalid active product revision")
-        return cls.load(data_root / "builds" / revision, scenario)
+        return cls.load(data_root / "builds" / revision, scenario, model)
 
-    def matches_support(self, other):
+    def matches_support(self, other, period="monthly"):
         def times(manifest):
-            return [(frame["id"], frame["start"], frame["end"]) for frame in manifest["frames"]]
+            return [(frame["id"], frame["start"], frame["end"]) for frame in manifest["frames"]
+                    if frame_period(frame) == period]
 
-        return (self.manifest["model"] == other.manifest["model"]
-                and self.manifest["variable"] == other.manifest["variable"]
-                and times(self.manifest) == times(other.manifest)
+        own_times = times(self.manifest)
+        keys = ("id", "height_m", "units", "source_units", "calendar")
+        return (bool(own_times) and self.manifest["model"] == other.manifest["model"]
+                and all(self.manifest["variable"][key] == other.manifest["variable"][key] for key in keys)
+                and own_times == times(other.manifest)
                 and all(np.array_equal(getattr(self.grid, axis), getattr(other.grid, axis))
                         for axis in ("lat", "lon", "lat_bounds", "lon_bounds")))
 
-    def series(self, latitude, longitude):
-        row, col = self.grid.index(latitude, longitude)
-        center_lon = float(self.grid.lon[col])
-        center_lon = ((center_lon + 180) % 360) - 180
+    def series(self, latitude, longitude, period="monthly"):
+        native_cell = None
+        values = np.full(len(self.kelvin), np.nan)
+        if self.grid.contains_latitude(latitude):
+            row, col = self.grid.index(latitude, longitude)
+            center_lon = ((float(self.grid.lon[col]) + 180) % 360) - 180
+            native_cell = {"lat": float(self.grid.lat[row]), "lon": center_lon}
+            values = self.kelvin[:, row, col]
         return {
             "query": {"lat": latitude, "lon": longitude},
-            "native_cell": {"lat": float(self.grid.lat[row]), "lon": center_lon},
+            "native_cell": native_cell,
             "units": "°C",
             "values": [{
                 "id": frame["id"],
                 "value": round(float(value) - 273.15, 2) if np.isfinite(value) else None,
-            } for frame, value in zip(self.manifest["frames"], self.kelvin[:, row, col], strict=True)],
+            } for frame, value in zip(self.manifest["frames"], values, strict=True)
+                if frame_period(frame) == period],
         }

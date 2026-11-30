@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import __version__
-from .assets import DEFAULT_SCENARIO, SCENARIOS, Scenario
+from .assets import DEFAULT_MODEL, DEFAULT_SCENARIO, MODELS, SCENARIOS, Model, Period, Scenario
 from .product import PilotProduct
 
 log = logging.getLogger(__name__)
@@ -21,23 +21,27 @@ def create_app(data_root: Path, web_root: Path):
     @asynccontextmanager
     async def lifespan(app):
         products = {}
-        for scenario in SCENARIOS:
-            try:
-                products[scenario] = PilotProduct.active(data_root, scenario)
-            except (OSError, ValueError, KeyError) as error:
-                log.warning("Product %s is unavailable: %s", scenario, error)
+        for model in MODELS:
+            for scenario in SCENARIOS:
+                try:
+                    products[model, scenario] = PilotProduct.active(data_root, scenario, model)
+                except (OSError, ValueError, KeyError) as error:
+                    log.warning("Product %s/%s is unavailable: %s", model, scenario, error)
+        comparisons = {}
+        for model in MODELS:
+            pair = [products.get((model, scenario)) for scenario in SCENARIOS]
+            if pair[0] is not None and pair[1] is not None:
+                comparisons[model] = [period for period in ("annual", "monthly")
+                                      if pair[0].matches_support(pair[1], period)]
         app.state.products = products
-        available = list(products.values())
-        app.state.comparison_available = (
-            len(available) == 2 and available[0].matches_support(available[1])
-        )
+        app.state.comparisons = comparisons
         yield
 
     app = FastAPI(title="TerraDynamics", version=__version__, lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 
-    def product(scenario):
-        active = app.state.products.get(scenario)
+    def product(model, scenario):
+        active = app.state.products.get((model, scenario))
         if active is None:
             raise HTTPException(503, detail="PRODUCT_UNAVAILABLE")
         return active
@@ -53,18 +57,23 @@ def create_app(data_root: Path, web_root: Path):
             raise HTTPException(503, detail="PRODUCT_UNAVAILABLE")
         return {
             "products": [item.manifest for item in app.state.products.values()],
-            "comparison_available": app.state.comparison_available,
+            "comparison_available": "monthly" in app.state.comparisons.get(DEFAULT_MODEL, []),
+            "comparisons_by_model": app.state.comparisons,
         }
 
     @app.get("/api/v1/series")
     def series(lat: Annotated[float, Query(ge=-90, le=90)],
                lon: Annotated[float, Query(ge=-180, le=180)],
-               scenario: Scenario = DEFAULT_SCENARIO):
-        return product(scenario).series(lat, lon)
+               scenario: Scenario = DEFAULT_SCENARIO, model: Model = DEFAULT_MODEL,
+               period: Period = "monthly"):
+        result = product(model, scenario).series(lat, lon, period)
+        if not result["values"]:
+            raise HTTPException(404, detail="PERIOD_UNAVAILABLE")
+        return result
 
     @app.get("/api/v1/frames/{month}.png")
-    def frame(month: str, scenario: Scenario = DEFAULT_SCENARIO):
-        current = product(scenario)
+    def frame(month: str, scenario: Scenario = DEFAULT_SCENARIO, model: Model = DEFAULT_MODEL):
+        current = product(model, scenario)
         if not any(item["id"] == month for item in current.manifest["frames"]):
             raise HTTPException(404, detail="FRAME_UNAVAILABLE")
         return FileResponse(current.path / f"tas-{month}.png", media_type="image/png")
@@ -77,9 +86,9 @@ def create_app(data_root: Path, web_root: Path):
         return FileResponse(current.path / "coastline.geojson", media_type="application/geo+json")
 
     @app.get("/api/v1/manifest")
-    def manifest(scenario: Scenario = DEFAULT_SCENARIO):
-        return FileResponse(product(scenario).path / "manifest.json", media_type="application/json",
-                            filename=f"terradynamics-{scenario}-manifest.json")
+    def manifest(scenario: Scenario = DEFAULT_SCENARIO, model: Model = DEFAULT_MODEL):
+        return FileResponse(product(model, scenario).path / "manifest.json", media_type="application/json",
+                            filename=f"terradynamics-{model.lower()}-{scenario}-manifest.json")
 
     if (web_root / "index.html").is_file():
         app.mount("/", StaticFiles(directory=web_root, html=True), name="explorer")

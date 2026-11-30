@@ -1,4 +1,4 @@
-"""Decode and analyze the first native MIROC6 climate field."""
+"""Decode and analyze native CMIP6 air temperature fields."""
 
 from dataclasses import dataclass
 import json
@@ -30,19 +30,23 @@ class NativeGrid:
     lon_bounds: np.ndarray
 
     def __post_init__(self):
-        for centers, bounds, period in [
-            (self.lat, self.lat_bounds, 180.0),
-            (self.lon, self.lon_bounds, 360.0),
+        for centers, bounds in [
+            (self.lat, self.lat_bounds),
+            (self.lon, self.lon_bounds),
         ]:
             if (bounds.shape != (centers.size, 2)
                     or not np.isfinite(bounds).all()
                     or not np.all(np.diff(centers) > 0)
                     or not np.all((bounds[:, 0] < centers) & (centers < bounds[:, 1]))
-                    or not np.allclose(bounds[:-1, 1], bounds[1:, 0], rtol=0, atol=1e-8)
-                    or not np.isclose(bounds[-1, 1] - bounds[0, 0], period)):
+                    or not np.allclose(bounds[:-1, 1], bounds[1:, 0], rtol=0, atol=1e-8)):
                 raise ValueError("Invalid native grid cell boundaries")
-        if not np.allclose(self.lat_bounds[[0, -1], [0, 1]], [-90, 90]):
-            raise ValueError("Expected complete pole-to-pole coverage")
+        if self.lat_bounds[0, 0] < -90 or self.lat_bounds[-1, 1] > 90:
+            raise ValueError("Latitude bounds are outside the poles")
+        if not np.isclose(self.lon_bounds[-1, 1] - self.lon_bounds[0, 0], 360.0):
+            raise ValueError("Expected a complete longitude axis")
+
+    def contains_latitude(self, latitude):
+        return (latitude >= self.lat_bounds[0, 0]) & (latitude <= self.lat_bounds[-1, 1])
 
     def index(self, latitude, longitude):
         west = self.lon_bounds[0, 0]
@@ -62,46 +66,95 @@ class NativeGrid:
         return float(np.sum(kelvin[present] * weights[present]) / total - 273.15)
 
 
-def read_temperature(cache, scenario):
-    prefix = source_prefix(scenario)
+FIRST_YEAR, LAST_YEAR = 2070, 2100
+ANNUAL_IDS = tuple(str(year) for year in range(FIRST_YEAR, LAST_YEAR + 1))
+MONTHLY_IDS = tuple(f"{LAST_YEAR}-{month:02}" for month in range(1, 13))
+
+
+def annual_mean(kelvin, duration_days):
+    """Combine the twelve monthly means on complete native cells."""
+    return np.average(kelvin, axis=0, weights=duration_days).astype(np.float32)
+
+
+def frame_metadata(frame_id, period, start, stop):
+    return {"id": frame_id, "period": period, "start": start.isoformat(), "end": stop.isoformat()}
+
+
+def load_months(cache, metadata, prefix, selected):
+    spec = metadata["tas/.zarray"]
+    chunk_time, *spatial_chunks = spec["chunks"]
+    if spatial_chunks != spec["shape"][1:]:
+        raise ValueError("This atlas requires full spatial slices in each source chunk")
+
+    chunks = selected // chunk_time
+    output = np.empty((len(selected), *spatial_chunks), dtype=np.float32)
+    for chunk in np.unique(chunks):
+        filename = f"{prefix}-data.bin" if chunk == 1 else f"{prefix}-data-{chunk}.bin"
+        block = read_block(cache, metadata, "tas", filename)
+        positions = np.flatnonzero(chunks == chunk)
+        output[positions] = block[selected[positions] % chunk_time]
+        del block
+    output[output == np.float32(spec["fill_value"])] = np.nan
+    return output
+
+
+def read_temperature(cache, scenario, model):
+    prefix = source_prefix(scenario, model)
     metadata = json.loads((cache / f"{prefix}-meta.json").read_text(encoding="utf-8"))["metadata"]
     source = metadata[".zattrs"]
     tas = metadata["tas/.zattrs"]
     if (source.get("source_id"), source.get("experiment_id"),
             source.get("variant_label"), tas.get("units"), tas.get("standard_name")) != (
-            "MIROC6", scenario, "r1i1p1f1", "K", "air_temperature"):
+            model, scenario, "r1i1p1f1", "K", "air_temperature"):
         raise ValueError("Unexpected product or units in the pinned source")
+    if tas.get("_ARRAY_DIMENSIONS") != ["time", "lat", "lon"]:
+        raise ValueError("Unexpected dimension order in the pinned source")
     grid = NativeGrid(*(read_block(cache, metadata, axis, f"{prefix}-{axis}.bin")
                         for axis in ("lat", "lon", "lat_bnds", "lon_bnds")))
     time = metadata["time/.zattrs"]
     bounds_meta = metadata["time_bnds/.zattrs"]
-    if any(time[key] != bounds_meta[key] for key in ("units", "calendar")):
-        raise ValueError("Incompatible time axes")
+    if bounds_meta.get("calendar", time["calendar"]) != time["calendar"]:
+        raise ValueError("Incompatible time axis calendars")
     timesteps = cftime.num2date(read_block(cache, metadata, "time", f"{prefix}-time.bin"),
                                time["units"], calendar=time["calendar"])
     dated_bounds = cftime.num2date(
         read_block(cache, metadata, "time_bnds", f"{prefix}-time_bnds.bin"),
-        time["units"], calendar=time["calendar"],
+        bounds_meta.get("units", time["units"]), calendar=time["calendar"],
     )
-    selected = [index for index, timestamp in enumerate(timesteps) if timestamp.year == 2100]
-    if [timesteps[index].month for index in selected] != list(range(1, 13)):
-        raise ValueError("Expected all twelve monthly frames of 2100")
-    count = metadata["tas/.zarray"]["chunks"][0]
-    block = read_block(cache, metadata, "tas", f"{prefix}-data.bin")
-    if any(index // count != 1 for index in selected):
-        raise ValueError("Requested months are outside the pinned time chunk")
-    kelvin = block[[index % count for index in selected]].astype(np.float32)
-    kelvin[kelvin == np.float32(metadata["tas/.zarray"]["fill_value"])] = np.nan
+    selected = np.array(sorted(
+        (i for i, t in enumerate(timesteps) if FIRST_YEAR <= t.year <= LAST_YEAR),
+        key=lambda index: timesteps[index],
+    ), dtype=np.intp)
+    expected_months = [(year, month) for year in range(FIRST_YEAR, LAST_YEAR + 1)
+                       for month in range(1, 13)]
+    if [(timesteps[i].year, timesteps[i].month) for i in selected] != expected_months:
+        raise ValueError("Expected a complete monthly axis between 2070 and 2100")
 
-    frames = []
-    for index in selected:
-        timestamp = timesteps[index]
-        start, stop = dated_bounds[index]
-        expected_end = (2101, 1, 1) if timestamp.month == 12 else (2100, timestamp.month + 1, 1)
-        if ((start.year, start.month, start.day) != (2100, timestamp.month, 1)
-                or (stop.year, stop.month, stop.day) != expected_end
-                or not start <= timestamp < stop):
+    boundaries = dated_bounds[selected]
+    durations = []
+    for position, (year, month) in enumerate(expected_months):
+        start, stop = boundaries[position]
+        end_date = (year + 1, 1, 1) if month == 12 else (year, month + 1, 1)
+        if ((start.year, start.month, start.day) != (year, month, 1)
+                or (stop.year, stop.month, stop.day) != end_date
+                or not start <= timesteps[selected[position]] < stop
+                or (position > 0 and start != boundaries[position - 1, 1])):
             raise ValueError("Unexpected monthly time bounds")
-        frames.append({"id": f"2100-{timestamp.month:02}", "start": start.isoformat(),
-                       "end": stop.isoformat()})
+        hours = (stop - start).total_seconds() / 3600
+        if hours <= 0 or hours % 24:
+            raise ValueError("Expected nonzero whole-day monthly intervals")
+        durations.append(hours / 24)
+
+    monthly = load_months(cache, metadata, prefix, selected)
+    annual = []
+    frames = []
+    for position, frame_id in enumerate(ANNUAL_IDS):
+        offset = position * 12
+        stop = offset + 12
+        annual.append(annual_mean(monthly[offset:stop], durations[offset:stop]))
+        frames.append(frame_metadata(frame_id, "annual", boundaries[offset, 0],
+                                     boundaries[stop - 1, 1]))
+    for frame_id, (start, stop) in zip(MONTHLY_IDS, boundaries[-12:], strict=True):
+        frames.append(frame_metadata(frame_id, "monthly", start, stop))
+    kelvin = np.concatenate((np.stack(annual), monthly[-12:]))
     return grid, kelvin, frames, source, time["calendar"]

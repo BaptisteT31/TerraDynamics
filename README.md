@@ -2,7 +2,7 @@
 
 **Stage** · Public source alpha, local climate explorer.
 
-TerraDynamics is a local-first Earth-system laboratory. The first atlas compares the twelve monthly means of near-surface air temperature in 2100 from MIROC6 under SSP2-4.5 and SSP5-8.5. It includes a provider-free 3D globe, a CPU 2D reference view, native cell queries and paired point series, English and French interfaces, and an exportable provenance manifest for each scenario.
+TerraDynamics is a local-first Earth-system laboratory. The atlas displays annual near-surface air temperature from 2070 to 2100 and twelve monthly means for 2100. Both MIROC6 and MPI-ESM1-2-LR support SSP2-4.5 and SSP5-8.5. It includes a provider-free 3D globe, a CPU 2D reference view, native cell queries and paired point series, English and French interfaces, and an exportable provenance manifest for each scenario.
 
 ## Run locally
 
@@ -19,12 +19,13 @@ npm run --prefix apps/web build
 .\.venv\Scripts\terra.exe serve
 ```
 
-Open [the local explorer](http://127.0.0.1:8765/). The asset command checks pinned sizes and hashes and reads existing files from `.scratch/` when available. Fresh acquisition transfers around 68.5 MB for both scenarios, in addition to the package installations. Once prepared, the explorer runs from local files, including its 3D base assets and coastlines.
+Open [the local explorer](http://127.0.0.1:8765/). The asset command checks pinned sizes and hashes and reads existing files from `.scratch/` when available. Fresh acquisition transfers around 151.2 MB for all four model and scenario combinations, in addition to the package installations. Once prepared, the explorer runs from local files, including its 3D base assets and coastlines.
 
-For an offline point query, use `terra point 46.16 -1.22 --scenario ssp585` in the environment. Download or build one scenario with `--scenario ssp245` or `--scenario ssp585`. The server loads a snapshot of the active revisions at startup. Restart it after rebuilding a revision.
+For an offline point query, use `terra point 46.16 -1.22 --model MPI-ESM1-2-LR --scenario ssp585 --period annual` in the environment. Limit acquisition or preparation with `--model MIROC6` or `--model MPI-ESM1-2-LR` and `--scenario ssp245` or `--scenario ssp585`. Existing monthly MIROC6 products remain readable. The server loads a snapshot of the active revisions at startup. Restart it after rebuilding a revision.
 
 ## Project references
 
+- [2070–2100 atlas and validation](docs/ATLAS_2070_2100.md)
 - [Phase 1 alpha and test record](docs/PHASE_1_ALPHA.md)
 - [La Rochelle–La Pallice vertical-reference audit](docs/COASTAL_PILOT_LA_PALLICE.md)
 - [Phase 0 design study](docs/DESIGN_STUDY.md) and [technical experiments](experiments/README.md)
@@ -34,6 +35,6 @@ For an offline point query, use `terra point 46.16 -1.22 --scenario ssp585` in t
 
 ## Licence and source attribution
 
-Project code is available under [Apache-2.0](LICENSE). MIROC6 climate data use CC BY-SA 4.0 as declared by the producer. The coastline is from Natural Earth, whose data are public domain. The build downloads data separately using the pinned source catalogue, and each prepared product carries its own data provenance. [CMIP citation and licences](https://www.wcrp-cmip.org/cmip-data-citation-and-licenses/) · [Natural Earth terms](https://www.naturalearthdata.com/about/terms-of-use/)
+Project code is available under [Apache-2.0](LICENSE). The MIROC6 and MPI-ESM1-2-LR climate data use CC BY-SA 4.0 as declared by their producers. The coastline is from Natural Earth, whose data are public domain. The build downloads data separately using the pinned source catalogue, and each prepared product carries its own data provenance. [CMIP citation and licences](https://www.wcrp-cmip.org/cmip-data-citation-and-licenses/) · [Natural Earth terms](https://www.naturalearthdata.com/about/terms-of-use/)
 
 Public documentation is written in English. See [Contributing](CONTRIBUTING.md) for the development and scientific review workflow.

@@ -1,15 +1,18 @@
 """Numerical, product and local HTTP checks for the pilot."""
 
+from io import BytesIO
 import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 import numpy as np
+from PIL import Image
 
 from terradynamics.api import create_app
-from terradynamics.climate import NativeGrid
+from terradynamics.climate import NativeGrid, annual_mean, load_months
 from terradynamics.product import PilotProduct
 
 
@@ -37,6 +40,27 @@ class GridTests(unittest.TestCase):
         field[1, 0] = math.nan
         self.assertAlmostEqual(self.grid.global_mean(field), (280 * 2 + 300 * 4.5) / 6.5 - 273.15)
 
+    def test_incomplete_cells_and_month_duration_weights(self):
+        durations = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        values = np.full((12, 1, 2), 280, dtype=np.float32)
+        values[1] = 292
+        values[5, 0, 1] = np.nan
+        result = annual_mean(values, durations)
+        self.assertAlmostEqual(float(result[0, 0]), 280 + 12 * 29 / 366, places=4)
+        self.assertTrue(np.isnan(result[0, 1]))
+
+    def test_calendar_order_preserves_source_data_positions_across_chunks(self):
+        spec = {"chunks": [2, 1, 1], "shape": [4, 1, 1], "fill_value": 1e20}
+        chunks = {"tas-data-0.bin": [30, 10], "tas-data.bin": [40, 20]}
+        positions = np.array([1, 3, 0, 2])
+
+        def read_chunk(_cache, _metadata, _array, filename):
+            return np.array(chunks[filename], dtype=np.float32).reshape(2, 1, 1)
+
+        with patch("terradynamics.climate.read_block", side_effect=read_chunk):
+            values = load_months(Path("."), {"tas/.zarray": spec}, "tas", positions)
+        np.testing.assert_array_equal(values[:, 0, 0], [10, 20, 30, 40])
+
 
 class ContractTests(unittest.TestCase):
     def test_reports_missing_product_and_checks_coordinates(self):
@@ -57,8 +81,9 @@ class PilotTests(unittest.TestCase):
             response = client.get("/api/v1/catalog")
             self.assertEqual(response.status_code, 200)
             result = response.json()["products"][0]
-            self.assertEqual(len(result["frames"]), 12)
-            self.assertEqual(result["frames"][0]["id"], "2100-01")
+            monthly = [frame for frame in result["frames"] if frame.get("period", "monthly") == "monthly"]
+            self.assertEqual(len(monthly), 12)
+            self.assertEqual(monthly[0]["id"], "2100-01")
             self.assertEqual(result["frames"][-1]["end"], "2101-01-01T00:00:00")
             self.assertEqual(result["model"]["shape"], [128, 256])
             self.assertEqual(client.get("/api/v1/manifest").json()["revision"], result["revision"])
@@ -84,7 +109,8 @@ class PilotTests(unittest.TestCase):
         self.assertTrue(first.matches_support(second))
         with TestClient(create_app(local, Path("apps/web/dist")), base_url="http://localhost") as client:
             catalogue = client.get("/api/v1/catalog").json()
-            self.assertEqual([p["scenario"]["id"] for p in catalogue["products"]], ["ssp245", "ssp585"])
+            miroc = [p for p in catalogue["products"] if p["model"]["id"] == "MIROC6"]
+            self.assertEqual([p["scenario"]["id"] for p in miroc], ["ssp245", "ssp585"])
             self.assertTrue(catalogue["comparison_available"])
             params = {"lat": 46.16, "lon": -1.22}
             a = client.get("/api/v1/series", params={**params, "scenario": "ssp245"}).json()
@@ -95,6 +121,39 @@ class PilotTests(unittest.TestCase):
                                 client.get("/api/v1/frames/2100-07.png?scenario=ssp585").content)
             manifest = client.get("/api/v1/manifest?scenario=ssp585").json()
             self.assertEqual(manifest["scenario"]["id"], "ssp585")
+
+    @unittest.skipUnless(Path("local-data/active-mpi-esm1-2-lr-ssp245.json").is_file(),
+                         "prepare both models first")
+    def test_annual_api_and_second_model_keep_native_support_separate(self):
+        local = Path("local-data")
+        miroc = PilotProduct.active(local)
+        mpi = PilotProduct.active(local, "ssp245", "MPI-ESM1-2-LR")
+        self.assertFalse(miroc.matches_support(mpi, "annual"))
+        with TestClient(create_app(local, Path("apps/web/dist")), base_url="http://localhost") as client:
+            catalogue = client.get("/api/v1/catalog").json()
+            self.assertEqual(set(catalogue["comparisons_by_model"]["MPI-ESM1-2-LR"]),
+                             {"annual", "monthly"})
+            annual = client.get("/api/v1/series", params={
+                "lat": 46.16, "lon": -1.22, "model": "MPI-ESM1-2-LR", "period": "annual",
+            }).json()
+            self.assertEqual(annual, mpi.series(46.16, -1.22, "annual"))
+            self.assertEqual([f["id"] for f in annual["values"]], [str(n) for n in range(2070, 2101)])
+            self.assertNotEqual(annual["native_cell"], miroc.series(46.16, -1.22)["native_cell"])
+            mpi_frame = client.get("/api/v1/frames/2070.png?model=MPI-ESM1-2-LR")
+            miroc_frame = client.get("/api/v1/frames/2070.png")
+            self.assertEqual(mpi_frame.status_code, 200)
+            self.assertEqual(miroc_frame.status_code, 200)
+            self.assertNotEqual(mpi_frame.content, miroc_frame.content)
+            with Image.open(BytesIO(mpi_frame.content)) as image:
+                self.assertEqual(image.getpixel((500, 0))[3], 0)
+                self.assertEqual(image.getpixel((500, 256))[3], 255)
+            pole = client.get("/api/v1/series", params={
+                "lat": 90, "lon": 0, "model": "MPI-ESM1-2-LR", "period": "annual",
+            }).json()
+            self.assertIsNone(pole["native_cell"])
+            self.assertTrue(all(value["value"] is None for value in pole["values"]))
+            self.assertEqual(client.get("/api/v1/frames/2069.png?model=MPI-ESM1-2-LR").status_code, 404)
+
 
 if __name__ == "__main__":
     unittest.main()

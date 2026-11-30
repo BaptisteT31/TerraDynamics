@@ -57,6 +57,24 @@ def smoke(browser, base_url, screenshots, use_globe):
         page.get_by_role("button", name="Carte 2D").click()
     expect(page.locator(".flat-canvas")).to_be_visible()
     expect(page.locator(".map-message")).to_have_count(0)
+    annual = page.get_by_role("button", name="Annuel", exact=True)
+    if annual.count():
+        expect(annual).to_have_attribute("aria-pressed", "true")
+        expect(page.get_by_role("button", name="2070", exact=True)).to_be_visible()
+        with page.expect_response(lambda reply: "/frames/2075.png?" in reply.url):
+            page.get_by_role("button", name="2075", exact=True).click()
+        model = page.get_by_role("combobox", name="Modèle")
+        if model.count():
+            with page.expect_response(lambda reply: "/frames/2075.png?" in reply.url
+                                      and "model=MPI-ESM1-2-LR" in reply.url):
+                model.select_option("MPI-ESM1-2-LR")
+            expect(page.get_by_text("96 × 192", exact=True)).to_be_visible()
+            expect(page.get_by_role("button", name="2075", exact=True)).to_have_attribute("aria-current", "date")
+            expect(page.locator(".measurement strong")).not_to_have_text("—")
+            model.select_option("MIROC6")
+        page.get_by_role("button", name="Mensuel", exact=True).click()
+        expect(page.get_by_role("button", name="janvier 2100", exact=True)).to_have_attribute("aria-current", "date")
+        expect(page.locator(".measurement strong")).not_to_have_text("—")
     previous = page.locator(".measurement strong").inner_text()
     start = perf_counter()
     page.get_by_role("button", name="juillet 2100").click()
@@ -82,7 +100,7 @@ def smoke(browser, base_url, screenshots, use_globe):
         page.get_by_role("link", name="Télécharger le manifeste").click()
     manifest = json.loads(downloaded.value.path().read_text(encoding="utf-8"))
     assert manifest["sources"]["cmip6"]["licence"] == "CC-BY-SA-4.0"
-    assert len(manifest["frames"]) == 12
+    assert len(manifest["frames"]) == (43 if annual.count() else 12)
     if alternate.count():
         assert manifest["scenario"]["id"] == "ssp585"
     page.get_by_text("Données et méthode", exact=True).click()

@@ -1,10 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { CanvasMap } from "./maps/CanvasMap";
 import { SeriesChart } from "./SeriesChart";
 import { API, DEFAULT_LOCATION } from "./types";
-import type { Catalog, Location, Series } from "./types";
+import type { Catalog, Location, Period, Series } from "./types";
 import { copy, monthLabel } from "./i18n";
 import type { Language } from "./i18n";
 import "./style.css";
@@ -22,17 +22,28 @@ function App() {
   const [language, setLanguage] = useState<Language>(() => localStorage.getItem("terra-language") === "en" ? "en" : "fr");
   const t = copy[language];
   const [catalog, setCatalog] = useState<Catalog>();
+  const [model, setModel] = useState("MIROC6");
   const [scenario, setScenario] = useState("ssp245");
-  const product = catalog?.products.find(item => item.scenario.id === scenario) ?? catalog?.products[0];
-  const other = catalog?.comparison_available
-    ? catalog.products.find(item => item.scenario.id !== product?.scenario.id) : undefined;
+  const modelOptions = useMemo(() => [...new Set(catalog?.products.map(item => item.model.id))], [catalog]);
+  const activeModel = modelOptions.includes(model) ? model : modelOptions[0];
+  const modelProducts = useMemo(() => catalog?.products.filter(item => item.model.id === activeModel)
+    ?? [], [catalog, activeModel]);
+  const product = modelProducts.find(item => item.scenario.id === scenario) ?? modelProducts[0];
+  const [requestedPeriod, setPeriod] = useState<Period>("annual");
+  const periods = [...new Set(product?.frames.map(frame => frame.period ?? "monthly"))];
+  const period = periods.includes(requestedPeriod) ? requestedPeriod : periods[0];
+  const frames = useMemo(() => product?.frames.filter(item => (item.period ?? "monthly") === period)
+    ?? [], [product, period]);
+  const comparable = period && (catalog?.comparisons_by_model?.[activeModel]?.includes(period)
+    ?? (activeModel === "MIROC6" && period === "monthly" && catalog?.comparison_available));
+  const other = comparable ? modelProducts.find(item => item.scenario.id !== product?.scenario.id) : undefined;
   const [error, setError] = useState(false);
-  const [month, setMonth] = useState(0);
+  const [time, setTime] = useState("2100");
   const [playing, setPlaying] = useState(false);
   const [mode, setMode] = useState<"globe" | "flat">("globe");
   const [outlines, setOutlines] = useState(true);
   const [selected, setSelected] = useState<Location>(DEFAULT_LOCATION);
-  const [pointResult, setSeries] = useState<{ location: Location; series: Record<string, Series> }>();
+  const [pointResult, setSeries] = useState<{ location: Location; model: string; period: Period; series: Record<string, Series> }>();
   const [seriesError, setSeriesError] = useState(false);
   const [cameraAction, setCameraAction] = useState<CameraAction>({ id: 0, kind: "home" });
   const [mapState, setMapState] = useState<"loading" | "ready" | "error">("loading");
@@ -52,14 +63,15 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!catalog) return;
+    if (!modelProducts.length || !period) return;
     const request = new AbortController();
     setSeries(undefined);
     setSeriesError(false);
-    const requested = catalog.products.map(async item => {
+    const requested = modelProducts.filter(item => item.frames.some(frame =>
+      (frame.period ?? "monthly") === period)).map(async item => {
       const id = item.scenario.id;
       const query = new URLSearchParams({
-        lat: String(selected.lat), lon: String(selected.lon), scenario: id,
+        lat: String(selected.lat), lon: String(selected.lon), scenario: id, model: activeModel, period,
       });
       return [id, await get<Series>("/series?" + query, request.signal)] as const;
     });
@@ -67,21 +79,26 @@ function App() {
       if (request.signal.aborted) return;
       const records = Object.fromEntries(results.flatMap(result =>
         result.status === "fulfilled" ? [result.value] : []));
-      setSeries({ location: selected, series: records });
+      setSeries({ location: selected, model: activeModel, period, series: records });
       setSeriesError(results.some(result => result.status === "rejected"));
     });
     return () => request.abort();
-  }, [catalog, selected]);
+  }, [activeModel, modelProducts, period, selected]);
 
-  const count = product?.frames.length ?? 0;
+  const count = frames.length;
+  const foundIndex = frames.findIndex(item => item.id === time);
+  const activeIndex = foundIndex >= 0 ? foundIndex : period === "annual" ? count - 1 : 0;
   useEffect(() => {
     if (!playing || count < 2) return;
     const timer = window.setInterval(() => {
-      setMonth(value => (value + 1) % count);
+      setTime(value => {
+        const index = frames.findIndex(item => item.id === value);
+        return frames[(index + 1) % count].id;
+      });
       setMapState(previous => previous === "error" ? previous : "loading");
     }, 850);
     return () => clearInterval(timer);
-  }, [playing, count]);
+  }, [playing, count, frames]);
 
   const ready = useCallback(() => setMapState("ready"), []);
   const flatFailure = useCallback(() => setMapState("error"), []);
@@ -91,10 +108,25 @@ function App() {
     setMapState("loading");
   }, []);
 
-  function selectMonth(value: number) {
+  function selectFrame(index: number) {
     setPlaying(false);
-    if (value === month) return;
-    setMonth(value);
+    if (index === activeIndex) return;
+    setTime(frames[index].id);
+    setMapState("loading");
+  }
+
+  function selectPeriod(value: Period) {
+    if (value === period) return;
+    setPlaying(false);
+    setPeriod(value);
+    setTime(value === "annual" ? "2100" : "2100-01");
+    setMapState("loading");
+  }
+
+  function selectModel(id: string) {
+    if (id === activeModel) return;
+    setPlaying(false);
+    setModel(id);
     setMapState("loading");
   }
 
@@ -119,15 +151,25 @@ function App() {
   const formatter = new Intl.NumberFormat(language, { maximumFractionDigits: 2, minimumFractionDigits: 2 });
   const num = (value: number | null | undefined) => value == null ? "—" : formatter.format(value);
   const pair = (location: Location) => num(location.lat) + "°, " + num(location.lon) + "°";
-  const frame = product?.frames[month];
-  const records = pointResult?.location === selected ? pointResult.series : undefined;
+  const frame = frames[activeIndex];
+  const records = pointResult?.location === selected && pointResult.model === activeModel
+    && pointResult.period === period ? pointResult.series : undefined;
+  const frameLabel = (id: string, format: "short" | "long" = "long") =>
+    id.length === 4 ? id : monthLabel(id, language, format);
+  const titlePeriod = period === "annual" ? t.annualSeries : t.monthly;
+  const timeRange = period === "annual" && frames.length
+    ? frames[0].id + "–" + frames.at(-1)!.id : "2100";
+  const ticks = frames.map((item, index) => ({ item, index })).filter(({ index }) =>
+    period === "monthly" || index % 5 === 0 || index === frames.length - 1);
   const series = product && records?.[product.scenario.id];
   const otherSeries = other && records?.[other.scenario.id];
   const selectedValue = series?.values.find(item => item.id === frame?.id)?.value;
   const otherValue = otherSeries?.values.find(item => item.id === frame?.id)?.value;
   const selectedPilot = selected.lat === DEFAULT_LOCATION.lat && selected.lon === DEFAULT_LOCATION.lon;
   const map = frame && product ? {
-    frameUrl: API + "/frames/" + frame.id + ".png?scenario=" + product.scenario.id,
+    frameUrl: API + "/frames/" + frame.id + ".png?" + new URLSearchParams({
+      scenario: product.scenario.id, model: product.model.id,
+    }),
     selected, outlines, onSelect: setSelected, onReady: ready,
     cameraAction, label: t.mapLabel,
   } : null;
@@ -158,12 +200,18 @@ function App() {
     </header>
     <main className="workspace">
       <div className="page-heading">
-        <div><h1>{t.title}</h1><p>{t.intro}</p></div>
+        <div><h1>{t.title}</h1><p>{period === "annual" ? t.annualIntro : t.intro}</p></div>
         {product && <div className="project-id">
           <span className="project-type">{t.projection}</span>
-          {catalog && catalog.products.length > 1
+          {modelOptions.length > 1 && <label className="model-select">
+            <span>{t.model}</span>
+            <select value={activeModel} onChange={event => selectModel(event.target.value)}>
+              {modelOptions.map(id => <option key={id}>{id}</option>)}
+            </select>
+          </label>}
+          {modelProducts.length > 1
             ? <div className="switch scenario-switch" role="group" aria-label={t.experiment}>
-                {catalog.products.map(item => <button type="button" key={item.id}
+                {modelProducts.map(item => <button type="button" key={item.id}
                   aria-pressed={item.scenario.id === product.scenario.id}
                   onClick={() => selectScenario(item.scenario.id)}>{item.scenario.label}</button>)}
               </div>
@@ -185,7 +233,8 @@ function App() {
             {mode === "globe"
               ? <Suspense fallback={null}><Globe {...map} onFailure={globeFailure} /></Suspense>
               : <CanvasMap {...map} onFailure={flatFailure} />}
-            <div className="map-date"><strong>{monthLabel(frame.id, language)}</strong><span>2100</span></div>
+            <div className="map-date"><strong>{frameLabel(frame.id)}</strong>
+              <span>{period === "annual" ? t.annualMean : frame.id.slice(0, 4)}</span></div>
             {mapState !== "ready" && <div className="map-message" role="status">
               {mapState === "loading" ? t.loading : t.flatUnavailable}
             </div>}
@@ -210,15 +259,27 @@ function App() {
               <span aria-hidden="true">{playing ? "Ⅱ" : "▶"}</span>
             </button>
             <div className="month-track">
-              <label htmlFor="month-slider">{t.timeline} <strong>2100</strong></label>
-              <input id="month-slider" type="range" min={0} max={count - 1} step={1} value={month}
-                aria-valuetext={monthLabel(frame.id, language) + " 2100"}
-                onChange={event => selectMonth(Number(event.target.value))} />
-              <div className="month-ticks">{product.frames.map((item, index) =>
-                <button type="button" key={item.id} className={index === month ? "current" : ""}
-                  aria-label={monthLabel(item.id, language) + " 2100"} aria-current={index === month ? "date" : undefined}
-                  onClick={() => selectMonth(index)}>{monthLabel(item.id, language, "short").replace(".", "")}</button>
-              )}</div>
+              <div className="timeline-head">
+                <label htmlFor="time-slider">{period === "annual" ? t.timelineAnnual : t.timeline}
+                  <strong>{timeRange}</strong></label>
+                {periods.length > 1 && <div className="switch period-switch" role="group" aria-label={t.period}>
+                  {periods.map(value => <button type="button" key={value}
+                    aria-pressed={value === period} onClick={() => selectPeriod(value)}>
+                    {value === "annual" ? t.annual : t.monthlyPeriod}</button>)}
+                </div>}
+              </div>
+              <input id="time-slider" type="range" min={0} max={count - 1} step={1} value={activeIndex}
+                aria-valuetext={frameLabel(frame.id) + (period === "monthly" ? " " + frame.id.slice(0, 4) : "")}
+                onChange={event => selectFrame(Number(event.target.value))} />
+              <div className="month-ticks" data-period={period}
+                style={{ gridTemplateColumns: "repeat(" + ticks.length + ", minmax(0, 1fr))" }}>
+                {ticks.map(({item, index}) =>
+                  <button type="button" key={item.id} className={index === activeIndex ? "current" : ""}
+                    aria-label={frameLabel(item.id) + (period === "monthly" ? " " + item.id.slice(0, 4) : "")}
+                    aria-current={index === activeIndex ? "date" : undefined}
+                    onClick={() => selectFrame(index)}>{frameLabel(item.id, "short").replace(".", "")}</button>
+                )}
+              </div>
             </div>
           </div>
         </section>
@@ -234,20 +295,21 @@ function App() {
             {other && <div className="comparison-value">
               <span>{other.scenario.label}</span><strong>{num(otherValue)} °C</strong>
             </div>}
-            {series ? <p className="native">{t.native} <strong>{pair(series.native_cell)}</strong></p>
+            {series ? <p className="native">{series.native_cell ? <>{t.native} <strong>{pair(series.native_cell)}</strong></>
+              : t.outsideGrid}</p>
               : <p className="native" role="status">{seriesError ? t.seriesFailed : t.loadingSeries}</p>}
             <div className="chart-section">
-              <div className="chart-heading"><h3>{t.monthly}</h3><span>2100</span></div>
+              <div className="chart-heading"><h3>{titlePeriod}</h3><span>{timeRange}</span></div>
               {series && <SeriesChart values={series.values.map(item => item.value)}
-                comparison={otherSeries?.values.map(item => item.value)} active={month}
+                comparison={otherSeries?.values.map(item => item.value)} active={activeIndex}
                 label={[series, otherSeries].filter((item): item is Series => item !== undefined)
                   .map((item, index) => (index === 0 ? product.scenario.label : other!.scenario.label) + " " +
-                    item.values.map(point => monthLabel(point.id, language, "short") + " " +
+                    item.values.map(point => frameLabel(point.id, "short") + " " +
                       num(point.value) + " °C").join(", ")).join(". ")} />}
               {otherSeries && <div className="series-key"><span>{product.scenario.label}</span>
                 <span>{other!.scenario.label}</span></div>}
-              <div className="chart-time"><span>{monthLabel("2100-01", language, "short")}</span>
-                <span>{monthLabel("2100-12", language, "short")}</span></div>
+              <div className="chart-time"><span>{frameLabel(frames[0].id, "short")}</span>
+                <span>{frameLabel(frames.at(-1)!.id, "short")}</span></div>
             </div>
             <details className="coordinates">
               <summary>{t.enterCoordinates}</summary>
@@ -260,7 +322,8 @@ function App() {
           </section>
 
           <section className="panel context-panel">
-            <div className="global-row"><span>{t.global}</span><strong>{num(frame.global_mean_c)} <small>°C</small></strong></div>
+            <div className="global-row"><span>{product.spatial_support
+              && product.spatial_support.coverage_fraction < 0.999999 ? t.globalCovered : t.global}</span><strong>{num(frame.global_mean_c)} <small>°C</small></strong></div>
             <h2>{t.dataset}</h2>
             <dl className="facts">
               <div><dt>{t.model}</dt><dd>{product.model.id}</dd></div>
@@ -275,10 +338,15 @@ function App() {
                 <div><dt>{t.version}</dt><dd>{product.sources.cmip6.version}</dd></div>
                 <div><dt>{t.license}</dt><dd>{product.sources.cmip6.licence}</dd></div>
                 <div><dt>{t.image}</dt><dd>{product.render.size.join(" × ")} px</dd></div>
+                {product.spatial_support && <div><dt>{t.coverage}</dt><dd>{new Intl.NumberFormat(language, {
+                  style: "percent", maximumFractionDigits: 3,
+                }).format(product.spatial_support.coverage_fraction)}</dd></div>}
               </dl>
-              <p>{t.method}</p>
+              <p>{t.method} {period === "annual" && t.annualMethod}</p>
               <a href={product.sources.cmip6.documentation} target="_blank" rel="noreferrer">{t.literature} ↗</a>
-              <a href={API + "/manifest?scenario=" + product.scenario.id}>{t.download} ↓</a>
+              <a href={API + "/manifest?" + new URLSearchParams({
+                scenario: product.scenario.id, model: product.model.id,
+              })}>{t.download} ↓</a>
             </details>
           </section>
         </aside>

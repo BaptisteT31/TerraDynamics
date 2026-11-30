@@ -1,0 +1,96 @@
+{
+  "point": {
+    "lat": 46.16,
+    "lon": -1.22
+  },
+  "scope": "Internal spatial and calendar checks using the pinned source blocks",
+  "products": [
+    {
+      "model": "MIROC6",
+      "scenario": "ssp245",
+      "revision": "71983f7ae42006e1e07566d832d3a7b92c85b2035acdc894ba7150dbacee453f",
+      "frames": 43,
+      "grid_shape": [
+        128,
+        256
+      ],
+      "coverage_fraction": 1,
+      "manual_annual_point_checks": {
+        "2072": {
+          "calendar_days": 366,
+          "annual_c": 17.24
+        },
+        "2100": {
+          "calendar_days": 365,
+          "annual_c": 16.72
+        }
+      },
+      "legacy_monthly_fields_bitwise_equal": true
+    },
+    {
+      "model": "MIROC6",
+      "scenario": "ssp585",
+      "revision": "0e9a91376a60b3e65e0d8ed35049c9977a0bda696d517968877f1ed83a9de21c",
+      "frames": 43,
+      "grid_shape": [
+        128,
+        256
+      ],
+      "coverage_fraction": 1,
+      "manual_annual_point_checks": {
+        "2072": {
+          "calendar_days": 366,
+          "annual_c": 17.47
+        },
+        "2100": {
+          "calendar_days": 365,
+          "annual_c": 20
+        }
+      },
+      "legacy_monthly_fields_bitwise_equal": true
+    },
+    {
+      "model": "MPI-ESM1-2-LR",
+      "scenario": "ssp245",
+      "revision": "e1501f53d99720b69a2cf4212cabaf25289bf9a9eb865396e14d75b789276308",
+      "frames": 43,
+      "grid_shape": [
+        96,
+        192
+      ],
+      "coverage_fraction": 0.9999614628262201,
+      "manual_annual_point_checks": {
+        "2072": {
+          "calendar_days": 366,
+          "annual_c": 15.64
+        },
+        "2100": {
+          "calendar_days": 365,
+          "annual_c": 15.69
+        }
+      }
+    },
+    {
+      "model": "MPI-ESM1-2-LR",
+      "scenario": "ssp585",
+      "revision": "f4931790e10c3fb0982215a049ad5c6007574f5973bfe4e59c8db5101a87c317",
+      "frames": 43,
+      "grid_shape": [
+        96,
+        192
+      ],
+      "coverage_fraction": 0.9999614628262201,
+      "manual_annual_point_checks": {
+        "2072": {
+          "calendar_days": 366,
+          "annual_c": 16.26
+        },
+        "2100": {
+          "calendar_days": 365,
+          "annual_c": 16.72
+        }
+      }
+    }
+  ],
+  "total_prepared_bytes": 24765312
+}
