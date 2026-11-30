@@ -1,0 +1,78 @@
+{
+  "browser": "158.0.8127.88",
+  "viewport": {
+    "width": 960,
+    "height": 655
+  },
+  "explicit_software_rendering": true,
+  "wind": [
+    {
+      "renderer": "webgl",
+      "device": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "particles": 5000,
+      "last_frame_visible_segments": 2674,
+      "measured_frames": 150,
+      "work_p50_ms": 2.5,
+      "work_p95_ms": 50.10000014305115,
+      "raf_p50_ms": 16.700000000000728,
+      "raf_p95_ms": 66.70000000000027
+    },
+    {
+      "renderer": "webgl",
+      "device": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "particles": 5000,
+      "last_frame_visible_segments": 2674,
+      "measured_frames": 150,
+      "work_p50_ms": 2.1999998092651367,
+      "work_p95_ms": 49.5,
+      "raf_p50_ms": 33.29999999999973,
+      "raf_p95_ms": 66.60000000000036
+    },
+    {
+      "renderer": "webgl",
+      "device": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "particles": 5000,
+      "last_frame_visible_segments": 2674,
+      "measured_frames": 150,
+      "work_p50_ms": 1.2999999523162842,
+      "work_p95_ms": 33.90000009536743,
+      "raf_p50_ms": 33.30000000000018,
+      "raf_p95_ms": 50
+    }
+  ],
+  "terrain": [
+    {
+      "source": "synthetic 128 \u00d7 128 raster",
+      "wet_cells": 6262,
+      "water_triangles": 12524,
+      "water_pixels": 71425,
+      "mesh_and_shader_ms": 28.699999809265137,
+      "upload_sync_ms": 2.6000001430511475,
+      "draw_sync_p50_ms": 0.09999990463256836,
+      "draw_sync_p95_ms": 0.20000004768371582,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    {
+      "source": "synthetic 128 \u00d7 128 raster",
+      "wet_cells": 6262,
+      "water_triangles": 12524,
+      "water_pixels": 71425,
+      "mesh_and_shader_ms": 33,
+      "upload_sync_ms": 2.799999952316284,
+      "draw_sync_p50_ms": 0.09999990463256836,
+      "draw_sync_p95_ms": 0.20000004768371582,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    {
+      "source": "synthetic 128 \u00d7 128 raster",
+      "wet_cells": 6262,
+      "water_triangles": 12524,
+      "water_pixels": 71425,
+      "mesh_and_shader_ms": 30.5,
+      "upload_sync_ms": 2.6999998092651367,
+      "draw_sync_p50_ms": 0.09999990463256836,
+      "draw_sync_p95_ms": 0.20000004768371582,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    }
+  ]
+}

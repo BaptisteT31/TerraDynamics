@@ -1,0 +1,122 @@
+"""Verify the locally served browser bundle with all external requests blocked."""
+
+from argparse import ArgumentParser
+import json
+from pathlib import Path
+import re
+from time import perf_counter
+from urllib.parse import urlparse
+
+from playwright.sync_api import expect, sync_playwright
+
+
+def smoke(browser, base_url, screenshots, use_globe):
+    context = browser.new_context(viewport={"width": 1430, "height": 922}, accept_downloads=True)
+    tested = urlparse(base_url)
+    outbound = []
+    errors = []
+
+    def offline(route):
+        url = urlparse(route.request.url)
+        if url.scheme in ("blob", "data") or (url.hostname, url.port) == (tested.hostname, tested.port):
+            route.continue_()
+        else:
+            outbound.append(route.request.url)
+            route.abort()
+
+    context.route("**/*", offline)
+    page = context.new_page()
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    start = perf_counter()
+    page.goto(base_url, wait_until="domcontentloaded")
+    expect(page.get_by_role("heading", name="Température de l’air")).to_be_visible(timeout=25_000)
+    if use_globe:
+        expect(page.locator('[data-renderer="cesium"] canvas')).to_be_visible(timeout=25_000)
+        expect(page.get_by_role("button", name="Globe 3D")).to_have_attribute("aria-pressed", "true")
+    else:
+        expect(page.get_by_role("button", name="Carte 2D")).to_have_attribute("aria-pressed", "true",
+                                                                               timeout=25_000)
+        expect(page.get_by_text("Le globe 3D est indisponible sur cet appareil", exact=False)).to_be_visible()
+    expect(page.locator(".measurement strong")).not_to_have_text("—")
+    expect(page.locator(".map-message")).to_have_count(0, timeout=25_000)
+    ready = round(1000 * (perf_counter() - start), 1)
+    if use_globe:
+        selector = '[data-renderer="cesium"] canvas'
+        bounds = page.locator(selector).bounding_box()
+        assert bounds is not None
+        page.mouse.click(bounds["x"] + bounds["width"] * 0.53, bounds["y"] + bounds["height"] * 0.54)
+        expect(page.get_by_role("heading", name="La Rochelle–La Pallice")).to_have_count(0)
+        expect(page.locator(".measurement strong")).not_to_have_text("—")
+        page.get_by_text("Saisir les coordonnées", exact=True).click()
+        page.get_by_role("spinbutton", name="Latitude").fill("46.16")
+        page.get_by_role("spinbutton", name="Longitude").fill("-1.22")
+        page.get_by_role("button", name="Afficher").click()
+        expect(page.get_by_role("heading", name="La Rochelle–La Pallice")).to_be_visible()
+        page.get_by_text("Saisir les coordonnées", exact=True).click()
+        page.screenshot(path=screenshots / "explorer-globe.png", animations="disabled")
+        page.get_by_role("button", name="Carte 2D").click()
+    expect(page.locator(".flat-canvas")).to_be_visible()
+    expect(page.locator(".map-message")).to_have_count(0)
+    previous = page.locator(".measurement strong").inner_text()
+    start = perf_counter()
+    page.get_by_role("button", name="juillet 2100").click()
+    expect(page.get_by_role("button", name="juillet 2100")).to_have_attribute("aria-current", "date")
+    expect(page.locator(".map-message")).to_have_count(0)
+    expect(page.locator(".measurement strong")).not_to_have_text(previous)
+    switch = round(1000 * (perf_counter() - start), 1)
+    chart = page.locator(".series-chart")
+    expect(chart).to_be_visible()
+    alternate = page.get_by_role("button", name="SSP5-8.5", exact=True)
+    if alternate.count():
+        expect(page.locator(".comparison-value strong")).not_to_have_text("— °C")
+        current_value = page.locator(".measurement strong").inner_text()
+        with page.expect_response(lambda reply: "/frames/2100-07.png?scenario=ssp585" in reply.url):
+            alternate.click()
+        expect(alternate).to_have_attribute("aria-pressed", "true")
+        expect(page.get_by_role("button", name="juillet 2100")).to_have_attribute("aria-current", "date")
+        expect(page.locator(".measurement strong")).not_to_have_text(current_value)
+        expect(page.locator(".map-message")).to_have_count(0)
+        expect(chart).to_have_attribute("aria-label", re.compile(r"SSP5-8\.5.*SSP2-4\.5"))
+    page.get_by_text("Données et méthode", exact=True).click()
+    with page.expect_download() as downloaded:
+        page.get_by_role("link", name="Télécharger le manifeste").click()
+    manifest = json.loads(downloaded.value.path().read_text(encoding="utf-8"))
+    assert manifest["sources"]["cmip6"]["licence"] == "CC-BY-SA-4.0"
+    assert len(manifest["frames"]) == 12
+    if alternate.count():
+        assert manifest["scenario"]["id"] == "ssp585"
+    page.get_by_text("Données et méthode", exact=True).click()
+    page.screenshot(path=screenshots / "explorer-flat.png", animations="disabled")
+    page.get_by_role("button", name="EN", exact=True).click()
+    expect(page.get_by_role("heading", name="Air temperature")).to_be_visible()
+    page.set_viewport_size({"width": 402, "height": 860})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.screenshot(path=screenshots / "explorer-mobile.png", animations="disabled")
+    context.close()
+    assert not outbound, outbound
+    assert not errors, errors
+    return {"ready_ms": ready, "one_2d_frame_switch_ms": switch, "external_requests": len(outbound)}
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--url", default="http://127.0.0.1:8765/")
+    parser.add_argument("--out", type=Path, default=Path(".scratch/phase1-browser"))
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    result = {}
+    with sync_playwright() as runtime:
+        settings = [(True, ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]),
+                    (False, ["--disable-webgl"])]
+        for use_globe, flags in settings:
+            with runtime.chromium.launch(channel="chrome", headless=True, args=flags) as browser:
+                name = "swiftshader_3d" if use_globe else "webgl_disabled"
+                out = args.out / name
+                out.mkdir(exist_ok=True)
+                result[name] = {"chrome": browser.version, **smoke(browser, args.url, out, use_globe)}
+    (args.out / "results.json").write_text(json.dumps(result, indent=2))
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,9 @@
+numpy==2.1.2
+scipy==1.14.1
+pandas==2.2.3
+xarray==2025.6.1
+cftime==1.6.6.1
+numcodecs==0.17.1
+fair==2.2.4
+pooch==1.8.2
+playwright==1.58.0

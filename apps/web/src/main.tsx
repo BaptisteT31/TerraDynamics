@@ -1,0 +1,290 @@
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { createRoot } from "react-dom/client";
+import { CanvasMap } from "./maps/CanvasMap";
+import { SeriesChart } from "./SeriesChart";
+import { API, DEFAULT_LOCATION } from "./types";
+import type { Catalog, Location, Series } from "./types";
+import { copy, monthLabel } from "./i18n";
+import type { Language } from "./i18n";
+import "./style.css";
+
+const Globe = lazy(() => import("./maps/CesiumMap"));
+type CameraAction = { id: number; kind: "in" | "out" | "home" };
+
+async function get<T>(path: string, signal: AbortSignal): Promise<T> {
+  const response = await fetch(API + path, { signal });
+  if (!response.ok) throw new Error(String(response.status));
+  return response.json() as Promise<T>;
+}
+
+function App() {
+  const [language, setLanguage] = useState<Language>(() => localStorage.getItem("terra-language") === "en" ? "en" : "fr");
+  const t = copy[language];
+  const [catalog, setCatalog] = useState<Catalog>();
+  const [scenario, setScenario] = useState("ssp245");
+  const product = catalog?.products.find(item => item.scenario.id === scenario) ?? catalog?.products[0];
+  const other = catalog?.comparison_available
+    ? catalog.products.find(item => item.scenario.id !== product?.scenario.id) : undefined;
+  const [error, setError] = useState(false);
+  const [month, setMonth] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [mode, setMode] = useState<"globe" | "flat">("globe");
+  const [outlines, setOutlines] = useState(true);
+  const [selected, setSelected] = useState<Location>(DEFAULT_LOCATION);
+  const [pointResult, setSeries] = useState<{ location: Location; series: Record<string, Series> }>();
+  const [seriesError, setSeriesError] = useState(false);
+  const [cameraAction, setCameraAction] = useState<CameraAction>({ id: 0, kind: "home" });
+  const [mapState, setMapState] = useState<"loading" | "ready" | "error">("loading");
+  const [autoFallback, setAutoFallback] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    localStorage.setItem("terra-language", language);
+  }, [language]);
+
+  useEffect(() => {
+    const request = new AbortController();
+    get<Catalog>("/catalog", request.signal)
+      .then(result => { if (!result.products[0]) setError(true); else setCatalog(result); })
+      .catch(() => { if (!request.signal.aborted) setError(true); });
+    return () => request.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!catalog) return;
+    const request = new AbortController();
+    setSeries(undefined);
+    setSeriesError(false);
+    const requested = catalog.products.map(async item => {
+      const id = item.scenario.id;
+      const query = new URLSearchParams({
+        lat: String(selected.lat), lon: String(selected.lon), scenario: id,
+      });
+      return [id, await get<Series>("/series?" + query, request.signal)] as const;
+    });
+    Promise.allSettled(requested).then(results => {
+      if (request.signal.aborted) return;
+      const records = Object.fromEntries(results.flatMap(result =>
+        result.status === "fulfilled" ? [result.value] : []));
+      setSeries({ location: selected, series: records });
+      setSeriesError(results.some(result => result.status === "rejected"));
+    });
+    return () => request.abort();
+  }, [catalog, selected]);
+
+  const count = product?.frames.length ?? 0;
+  useEffect(() => {
+    if (!playing || count < 2) return;
+    const timer = window.setInterval(() => {
+      setMonth(value => (value + 1) % count);
+      setMapState(previous => previous === "error" ? previous : "loading");
+    }, 850);
+    return () => clearInterval(timer);
+  }, [playing, count]);
+
+  const ready = useCallback(() => setMapState("ready"), []);
+  const flatFailure = useCallback(() => setMapState("error"), []);
+  const globeFailure = useCallback(() => {
+    setAutoFallback(true);
+    setMode("flat");
+    setMapState("loading");
+  }, []);
+
+  function selectMonth(value: number) {
+    setPlaying(false);
+    if (value === month) return;
+    setMonth(value);
+    setMapState("loading");
+  }
+
+  function selectScenario(id: string) {
+    if (id === product?.scenario.id) return;
+    setPlaying(false);
+    setMapState("loading");
+    setScenario(id);
+  }
+
+  function switchMap(value: "globe" | "flat") {
+    if (value === mode) return;
+    setAutoFallback(false);
+    setMode(value);
+    setMapState("loading");
+  }
+
+  function changeCamera(kind: CameraAction["kind"]) {
+    setCameraAction(previous => ({ id: previous.id + 1, kind }));
+  }
+
+  const formatter = new Intl.NumberFormat(language, { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+  const num = (value: number | null | undefined) => value == null ? "—" : formatter.format(value);
+  const pair = (location: Location) => num(location.lat) + "°, " + num(location.lon) + "°";
+  const frame = product?.frames[month];
+  const records = pointResult?.location === selected ? pointResult.series : undefined;
+  const series = product && records?.[product.scenario.id];
+  const otherSeries = other && records?.[other.scenario.id];
+  const selectedValue = series?.values.find(item => item.id === frame?.id)?.value;
+  const otherValue = otherSeries?.values.find(item => item.id === frame?.id)?.value;
+  const selectedPilot = selected.lat === DEFAULT_LOCATION.lat && selected.lon === DEFAULT_LOCATION.lon;
+  const map = frame && product ? {
+    frameUrl: API + "/frames/" + frame.id + ".png?scenario=" + product.scenario.id,
+    selected, outlines, onSelect: setSelected, onReady: ready,
+    cameraAction, label: t.mapLabel,
+  } : null;
+
+  function movePoint(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    const lat = Number(values.get("lat"));
+    const lon = Number(values.get("lon"));
+    if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+      setSelected({ lat, lon });
+    }
+  }
+
+  return <>
+    <header className="topbar">
+      <div className="brand"><span className="brand-mark" aria-hidden="true" />
+        <span>Terra<span className="brand-accent">Dynamics</span></span></div>
+      <span className="top-divider" />
+      <span className="top-section">{t.explorer}</span>
+      <div className="top-actions">
+        {product && <span className="local-status"><span aria-hidden="true" />{t.local}</span>}
+        <div className="switch language-switch" aria-label={language === "fr" ? "Langue" : "Language"}>
+          <button type="button" aria-pressed={language === "fr"} onClick={() => setLanguage("fr")}>FR</button>
+          <button type="button" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>EN</button>
+        </div>
+      </div>
+    </header>
+    <main className="workspace">
+      <div className="page-heading">
+        <div><h1>{t.title}</h1><p>{t.intro}</p></div>
+        {product && <div className="project-id">
+          <span className="project-type">{t.projection}</span>
+          {catalog && catalog.products.length > 1
+            ? <div className="switch scenario-switch" role="group" aria-label={t.experiment}>
+                {catalog.products.map(item => <button type="button" key={item.id}
+                  aria-pressed={item.scenario.id === product.scenario.id}
+                  onClick={() => selectScenario(item.scenario.id)}>{item.scenario.label}</button>)}
+              </div>
+            : <span className="scenario-code">{product.scenario.label}</span>}
+        </div>}
+      </div>
+      {!product && <div className="notice" role={error ? "alert" : "status"}>{error ? t.failed : t.loadingData}</div>}
+      {product && frame && map && <div className="workspace-grid">
+        <section className="map-card" aria-label={t.explorer}>
+          <div className="map-header">
+            <div className="switch view-switch">
+              <button type="button" aria-pressed={mode === "globe"} onClick={() => switchMap("globe")}>{t.globe}</button>
+              <button type="button" aria-pressed={mode === "flat"} onClick={() => switchMap("flat")}>{t.flat}</button>
+            </div>
+            <label className="check"><input type="checkbox" checked={outlines}
+              onChange={event => setOutlines(event.target.checked)} />{t.outline}</label>
+          </div>
+          <div className="map-surface" aria-busy={mapState === "loading"} data-state={mapState}>
+            {mode === "globe"
+              ? <Suspense fallback={null}><Globe {...map} onFailure={globeFailure} /></Suspense>
+              : <CanvasMap {...map} onFailure={flatFailure} />}
+            <div className="map-date"><strong>{monthLabel(frame.id, language)}</strong><span>2100</span></div>
+            {mapState !== "ready" && <div className="map-message" role="status">
+              {mapState === "loading" ? t.loading : t.flatUnavailable}
+            </div>}
+            {autoFallback && mapState === "ready" && <div className="fallback" role="status">{t.mapUnavailable}</div>}
+            <div className="map-controls">
+              <button type="button" aria-label={t.zoomIn} title={t.zoomIn} onClick={() => changeCamera("in")}>+</button>
+              <button type="button" aria-label={t.zoomOut} title={t.zoomOut} onClick={() => changeCamera("out")}>−</button>
+              <button type="button" aria-label={t.reset} title={t.reset} onClick={() => changeCamera("home")}>⌾</button>
+            </div>
+            <div className="legend" aria-label={t.legend}>
+              <span>{t.legend}</span>
+              <div className="legend-gradient" style={{ background: "linear-gradient(to right, " + product.render.palette.map(
+                ([value, color], _, all) => color + " " + ((value - all[0][0]) * 100 / (all.at(-1)![0] - all[0][0])) + "%"
+              ).join(", ") + ")" }} />
+              <div className="legend-ticks"><span>≤−55</span><span>−30</span><span>−5</span><span>20</span><span>≥45</span></div>
+            </div>
+            {outlines && <span className="attribution">Natural Earth</span>}
+          </div>
+          <div className="timeline">
+            <button type="button" className="play" aria-label={playing ? t.pause : t.play}
+              title={playing ? t.pause : t.play} onClick={() => setPlaying(value => !value)}>
+              <span aria-hidden="true">{playing ? "Ⅱ" : "▶"}</span>
+            </button>
+            <div className="month-track">
+              <label htmlFor="month-slider">{t.timeline} <strong>2100</strong></label>
+              <input id="month-slider" type="range" min={0} max={count - 1} step={1} value={month}
+                aria-valuetext={monthLabel(frame.id, language) + " 2100"}
+                onChange={event => selectMonth(Number(event.target.value))} />
+              <div className="month-ticks">{product.frames.map((item, index) =>
+                <button type="button" key={item.id} className={index === month ? "current" : ""}
+                  aria-label={monthLabel(item.id, language) + " 2100"} aria-current={index === month ? "date" : undefined}
+                  onClick={() => selectMonth(index)}>{monthLabel(item.id, language, "short").replace(".", "")}</button>
+              )}</div>
+            </div>
+          </div>
+        </section>
+
+        <aside className="inspector">
+          <section className="panel point-panel">
+            <p className="eyebrow"><span className="target-icon" aria-hidden="true">⌖</span> {t.selected}</p>
+            <h2>{selectedPilot ? t.location : pair(selected)}</h2>
+            <p className="coords">{selectedPilot ? pair(selected) : t.help}</p>
+            <div className="measurement" aria-live="polite">
+              <strong>{num(selectedValue)}</strong><span>°C</span>
+            </div>
+            {other && <div className="comparison-value">
+              <span>{other.scenario.label}</span><strong>{num(otherValue)} °C</strong>
+            </div>}
+            {series ? <p className="native">{t.native} <strong>{pair(series.native_cell)}</strong></p>
+              : <p className="native" role="status">{seriesError ? t.seriesFailed : t.loadingSeries}</p>}
+            <div className="chart-section">
+              <div className="chart-heading"><h3>{t.monthly}</h3><span>2100</span></div>
+              {series && <SeriesChart values={series.values.map(item => item.value)}
+                comparison={otherSeries?.values.map(item => item.value)} active={month}
+                label={[series, otherSeries].filter((item): item is Series => item !== undefined)
+                  .map((item, index) => (index === 0 ? product.scenario.label : other!.scenario.label) + " " +
+                    item.values.map(point => monthLabel(point.id, language, "short") + " " +
+                      num(point.value) + " °C").join(", ")).join(". ")} />}
+              {otherSeries && <div className="series-key"><span>{product.scenario.label}</span>
+                <span>{other!.scenario.label}</span></div>}
+              <div className="chart-time"><span>{monthLabel("2100-01", language, "short")}</span>
+                <span>{monthLabel("2100-12", language, "short")}</span></div>
+            </div>
+            <details className="coordinates">
+              <summary>{t.enterCoordinates}</summary>
+              <form key={pair(selected)} onSubmit={movePoint}>
+                <label>Latitude<input required name="lat" type="number" step="any" min="-90" max="90" defaultValue={selected.lat} /></label>
+                <label>Longitude<input required name="lon" type="number" step="any" min="-180" max="180" defaultValue={selected.lon} /></label>
+                <button type="submit">{t.showCoordinates}</button>
+              </form>
+            </details>
+          </section>
+
+          <section className="panel context-panel">
+            <div className="global-row"><span>{t.global}</span><strong>{num(frame.global_mean_c)} <small>°C</small></strong></div>
+            <h2>{t.dataset}</h2>
+            <dl className="facts">
+              <div><dt>{t.model}</dt><dd>{product.model.id}</dd></div>
+              <div><dt>{t.grid}</dt><dd>{product.model.shape.join(" × ")}</dd></div>
+              <div><dt>{t.nominal}</dt><dd>{product.model.nominal_resolution}</dd></div>
+            </dl>
+            <details className="source-details">
+              <summary>{t.source}</summary>
+              <dl className="facts">
+                <div><dt>{t.member}</dt><dd>{product.model.member}</dd></div>
+                <div><dt>{t.calendar}</dt><dd>{product.variable.calendar}</dd></div>
+                <div><dt>{t.version}</dt><dd>{product.sources.cmip6.version}</dd></div>
+                <div><dt>{t.license}</dt><dd>{product.sources.cmip6.licence}</dd></div>
+                <div><dt>{t.image}</dt><dd>{product.render.size.join(" × ")} px</dd></div>
+              </dl>
+              <p>{t.method}</p>
+              <a href={product.sources.cmip6.documentation} target="_blank" rel="noreferrer">{t.literature} ↗</a>
+              <a href={API + "/manifest?scenario=" + product.scenario.id}>{t.download} ↓</a>
+            </details>
+          </section>
+        </aside>
+      </div>}
+    </main>
+  </>;
+}
+
+createRoot(document.getElementById("root")!).render(<App />);

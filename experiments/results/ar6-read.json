@@ -1,0 +1,21 @@
+{
+  "scenario": "ssp245",
+  "workflow": "wf_1e",
+  "sample_chunk_index": 0,
+  "subset_sample_count": 5000,
+  "source_sample_count": 20000,
+  "site_id": 466,
+  "latitude": 46.16,
+  "longitude": -1.22,
+  "year": 2100,
+  "unit": "mm",
+  "subset_q17_q50_q83": [
+    361.0,
+    481.0,
+    611.0
+  ],
+  "compressed_block_bytes": 39875244,
+  "decoded_block_bytes": 101200000,
+  "first_ms": 61.675,
+  "repeat_median_ms": 32.994
+}

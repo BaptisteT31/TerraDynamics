@@ -1,0 +1,32 @@
+{
+  "browser": "158.0.8127.88",
+  "viewport": {
+    "width": 960,
+    "height": 655
+  },
+  "explicit_software_rendering": true,
+  "wind": [
+    {
+      "particles": 5000,
+      "last_frame_visible_segments": 2791,
+      "measured_frames": 150,
+      "work_p50_ms": 2.200000047683716,
+      "work_p95_ms": 182.5,
+      "raf_p50_ms": 183.29999999999927,
+      "raf_p95_ms": 350
+    }
+  ],
+  "terrain": [
+    {
+      "source": "synthetic 128 \u00d7 128 raster",
+      "wet_cells": 6262,
+      "water_triangles": 12524,
+      "water_pixels": 71529,
+      "mesh_and_shader_ms": 18.90000009536743,
+      "upload_sync_ms": 2.200000047683716,
+      "draw_sync_p50_ms": 0.09999990463256836,
+      "draw_sync_p95_ms": 0.10000014305114746,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    }
+  ]
+}

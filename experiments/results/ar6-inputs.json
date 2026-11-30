@@ -1,0 +1,37 @@
+{
+  "ar6-lat.bin": {
+    "url": "https://storage.googleapis.com/ar6-lsl-simulations-public-standard/tide-gauges/full_sample_workflows/wf_1e/ssp245/total-workflow.zarr/lat/0",
+    "bytes": 7530,
+    "sha256": "ee0f0a6d376aaf91af98b0b257dce51577a3f2a18711be7f4b99768fdaf253e4"
+  },
+  "ar6-lon.bin": {
+    "url": "https://storage.googleapis.com/ar6-lsl-simulations-public-standard/tide-gauges/full_sample_workflows/wf_1e/ssp245/total-workflow.zarr/lon/0",
+    "bytes": 7697,
+    "sha256": "a18555ccafd322e336b15f08d77ee4a5108c926c8f038a8daa1c27b822d43329"
+  },
+  "ar6-years.bin": {
+    "url": "https://storage.googleapis.com/ar6-lsl-simulations-public-standard/tide-gauges/full_sample_workflows/wf_1e/ssp245/total-workflow.zarr/years/0",
+    "bytes": 88,
+    "sha256": "f89039b0272c7b8a2289815ee2353077a41ccc0dd18cc5ce45f57ab2baacc0dc"
+  },
+  "ar6-locations.bin": {
+    "url": "https://storage.googleapis.com/ar6-lsl-simulations-public-standard/tide-gauges/full_sample_workflows/wf_1e/ssp245/total-workflow.zarr/locations/0",
+    "bytes": 1173,
+    "sha256": "edcc60c03614af42e5a570a530c1971412722e44f454b443f020232eedfaa6b6"
+  },
+  "ar6-meta.json": {
+    "url": "https://storage.googleapis.com/ar6-lsl-simulations-public-standard/tide-gauges/full_sample_workflows/wf_1e/ssp245/total-workflow.zarr/.zmetadata",
+    "bytes": 7700,
+    "sha256": "14bc8d5b00a072dea942f698b6994413756a3ae2f056aa73ddcfe8bc38e72659"
+  },
+  "ar6-block.bin": {
+    "url": "https://storage.googleapis.com/ar6-lsl-simulations-public-standard/tide-gauges/full_sample_workflows/wf_1e/ssp245/total-workflow.zarr/sea_level_change/0.1.0",
+    "bytes": 39875244,
+    "sha256": "2fb6944f82261672e764e787bebe61651c2b5aafb266de51112072f9296627ec"
+  },
+  "ar6-locations.txt": {
+    "url": "https://raw.githubusercontent.com/Rutgers-ESSP/IPCC-AR6-Sea-Level-Projections/main/location_list.txt",
+    "bytes": 2659137,
+    "sha256": "431bf1a682b5938290565fb4c1969e56cfbb7c4b1fb08bc7459d9b2dc758d88d"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "fair_version": "2.2.4",
+  "calibration": "1.4.1",
+  "scenarios": [
+    "low",
+    "high-extension"
+  ],
+  "scenario_status": "upstream illustrative draft extensions",
+  "config_ids": [
+    1234,
+    2451,
+    5859,
+    5883,
+    14573,
+    15405,
+    16333,
+    17442
+  ],
+  "reference_period": "1850-1900",
+  "temperature_anomaly_2100_c_median": [
+    1.7552130946921278,
+    3.205104209939813
+  ],
+  "co2_at_2100_boundary_ppm_median": [
+    432.1703514815197,
+    686.5672693378527
+  ],
+  "run_first_ms": 513.987,
+  "run_repeat_median_ms": 332.324,
+  "configure_and_run_repeat_median_ms": 1220.631
+}

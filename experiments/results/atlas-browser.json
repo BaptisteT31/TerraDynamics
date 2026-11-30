@@ -1,0 +1,14 @@
+{
+  "swiftshader_3d": {
+    "chrome": "158.0.8127.88",
+    "ready_ms": 20685.6,
+    "one_2d_frame_switch_ms": 217.8,
+    "external_requests": 0
+  },
+  "webgl_disabled": {
+    "chrome": "158.0.8127.88",
+    "ready_ms": 596.6,
+    "one_2d_frame_switch_ms": 32.8,
+    "external_requests": 0
+  }
+}

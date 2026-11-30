@@ -1,0 +1,60 @@
+{
+  "baseline_period": [
+    1995,
+    2014
+  ],
+  "psmsl_station": 466,
+  "PSMSL_rlr": {
+    "expected_months": 240,
+    "available_months": 215,
+    "complete_unflagged_months": 215,
+    "missing_months": [
+      "1995-01",
+      "1995-02",
+      "1995-03",
+      "1995-04",
+      "1995-05",
+      "1995-06",
+      "1995-07",
+      "1995-08",
+      "1995-09",
+      "1996-01",
+      "1996-02",
+      "1996-03",
+      "1996-04",
+      "1996-05",
+      "1996-06",
+      "1996-07",
+      "1996-08",
+      "1996-09",
+      "1996-10",
+      "1996-11",
+      "1996-12",
+      "1997-01",
+      "1997-02",
+      "1997-03",
+      "2008-06"
+    ],
+    "available_but_excluded_from_complete_months": [],
+    "available_months_equal_weight_mm_rlr": 6995.381,
+    "complete_months_day_weighted_mm_rlr": 6995.476
+  },
+  "SHOM_ram": {
+    "site": "La Rochelle - La Pallice",
+    "ram_site_id": 159,
+    "reference": "IGN69",
+    "benchmark": "O.O.K3-126",
+    "benchmark_year": 2011,
+    "benchmark_height_above_chart_datum_m": 9.107,
+    "benchmark_height_ign69_m": 5.604,
+    "chart_datum_ign69_m": -3.503,
+    "characteristic_mean_sea_level_above_chart_datum_m": 3.9,
+    "characteristic_mean_sea_level_ign69_m": 0.397,
+    "retrieved_feature_time": "2026-11-30T20:14:59.060Z"
+  },
+  "input_sha256": {
+    "psmsl-466.rlrdata": "29fa13986741343b7caeb2795c83614c1c606b396f59980b90f29a4228e714fb",
+    "shom-ram-la-pallice.json": "7e788e912723fa553d853f62eec0a662cf94af10e783fb9d1891d951451887b1"
+  },
+  "mapping_status": "unavailable: RLR to IGN69 common benchmark and effective epoch open"
+}

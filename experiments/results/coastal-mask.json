@@ -1,0 +1,76 @@
+[
+  {
+    "size": 128,
+    "levels": [
+      0,
+      1,
+      2,
+      3,
+      5
+    ],
+    "wet_cells": [
+      2593,
+      3558,
+      5322,
+      6262,
+      10224
+    ],
+    "repeat_median_ms_five_levels": 1.079,
+    "spill_first_ms": 97.536
+  },
+  {
+    "size": 256,
+    "levels": [
+      0,
+      1,
+      2,
+      3,
+      5
+    ],
+    "wet_cells": [
+      10244,
+      13996,
+      20926,
+      24682,
+      40733
+    ],
+    "repeat_median_ms_five_levels": 3.938,
+    "spill_first_ms": 341.363
+  },
+  {
+    "size": 1024,
+    "levels": [
+      0,
+      1,
+      2,
+      3,
+      5
+    ],
+    "wet_cells": [
+      162312,
+      222021,
+      331367,
+      391263,
+      649434
+    ],
+    "repeat_median_ms_five_levels": 70.597
+  },
+  {
+    "size": 2048,
+    "levels": [
+      0,
+      1,
+      2,
+      3,
+      5
+    ],
+    "wet_cells": [
+      648180,
+      886247,
+      1322587,
+      1562080,
+      2596457
+    ],
+    "repeat_median_ms_five_levels": 437.165
+  }
+]

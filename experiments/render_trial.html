@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TerraDynamics phase 0 render trials</title>
+<style>
+  body { margin: 0; color: #e6eff9; background: #0c1522; font: 16px system-ui; }
+  main { width: min(940px, 100%); margin: 24px auto; }
+  h1 { margin: 0 0 8px; font-size: 24px; }
+  p { min-height: 24px; margin: 0 0 16px; }
+  canvas[hidden] { display: none; }
+  canvas { display: block; width: min(900px, 100%); height: auto; }
+</style>
+</head>
+<body>
+<main><h1>TerraDynamics render trial</h1><p id="provenance"></p>
+<canvas id="wind" width="900" height="540" hidden></canvas>
+<canvas id="terrain" width="900" height="540" hidden></canvas></main>
+<script src="render_trial.js"></script>
+</body>
+</html>

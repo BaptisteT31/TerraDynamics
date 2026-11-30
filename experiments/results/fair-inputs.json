@@ -1,0 +1,22 @@
+{
+  "calibrated_constrained_parameters_calibration1.4.1.csv": {
+    "url": "https://raw.githubusercontent.com/OMS-NetZero/FAIR/v2.2.4/examples/data/calibrated_constrained_ensemble/calibrated_constrained_parameters_calibration1.4.1.csv",
+    "bytes": 844914,
+    "sha256": "7b6c5d9fa0b0b0d3eb47189bf5d63cbf77e752ddac682947abee5ff529206780"
+  },
+  "extensions_1750-2500.csv": {
+    "url": "https://raw.githubusercontent.com/OMS-NetZero/FAIR/v2.2.4/examples/data/calibrated_constrained_ensemble/extensions_1750-2500.csv",
+    "bytes": 2003941,
+    "sha256": "fcf994bb97bd08aae04bb4373ee7b8639e007f44055af1aa3d458aefc14b61ae"
+  },
+  "species_configs_properties_calibration1.4.1.csv": {
+    "url": "https://raw.githubusercontent.com/OMS-NetZero/FAIR/v2.2.4/examples/data/calibrated_constrained_ensemble/species_configs_properties_calibration1.4.1.csv",
+    "bytes": 11267,
+    "sha256": "42d04aa1a8f385cc53eae22beab26f857c535c5aa7dfdb98176d712bfc0c95a0"
+  },
+  "volcanic_solar.csv": {
+    "url": "https://raw.githubusercontent.com/OMS-NetZero/FAIR/v2.2.4/examples/data/calibrated_constrained_ensemble/volcanic_solar.csv",
+    "bytes": 78552,
+    "sha256": "621b551dafa6ff0e5a789b94a81a12876d796832c0e15f627545af40d6de58e5"
+  }
+}

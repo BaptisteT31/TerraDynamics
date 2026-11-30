@@ -1,0 +1,87 @@
+{
+  "tas-data.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/tas/gn/v20190627/tas/1.0.0",
+    "bytes": 34214144,
+    "sha256": "5ec7ee5388c286b4b9fdb4a72c230e406d5e2944a395d1f6afaa9fe878dcdf9d"
+  },
+  "tas-lat.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/tas/gn/v20190627/lat/0",
+    "bytes": 970,
+    "sha256": "1349dff65fce312a3204904b22ffd69c8151633b81e798c5026be20ecae46aa5"
+  },
+  "tas-lon.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/tas/gn/v20190627/lon/0",
+    "bytes": 617,
+    "sha256": "56d30db90cf2ddd7fad6d4964fb93034e063dfd42bbcd1eadbf3f80204cf546b"
+  },
+  "tas-time.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/tas/gn/v20190627/time/0",
+    "bytes": 1691,
+    "sha256": "a576b41d4aca945a186fa1d64d872f9ab5638bd005e6e62fcc2595363e084098"
+  },
+  "tas-meta.json": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/tas/gn/v20190627/.zmetadata",
+    "bytes": 10262,
+    "sha256": "f72e3f201647e280f5b6c3fbdd3929868cda537b62a05ccf48e8cea77993ef28"
+  },
+  "tas-lat_bnds.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/tas/gn/v20190627/lat_bnds/0.0",
+    "bytes": 1865,
+    "sha256": "6df6f645fa8357d610e54038e1c2053b56c04ce50b4b9c4cb04e8e6ff80c1227"
+  },
+  "tas-lon_bnds.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/tas/gn/v20190627/lon_bnds/0.0",
+    "bytes": 971,
+    "sha256": "3688ffcda57281e8411dce68755eadc531b5114629c12f25fdf0073f46f1044d"
+  },
+  "tas-time_bnds.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/tas/gn/v20190627/time_bnds/0.0",
+    "bytes": 2654,
+    "sha256": "beda7679b6659d3345ff5215846d757927fa5e0188757ea9c67ebcb620f1b975"
+  },
+  "ne-coastline.geojson": {
+    "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_110m_coastline.geojson",
+    "bytes": 139907,
+    "sha256": "851f581ff5ffb844deed8ae1a9ce22e3c4bb3d74fa342cadb5d8e39b41ae7c3c"
+  },
+  "tas585-meta.json": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/tas/gn/v20190627/.zmetadata",
+    "bytes": 10262,
+    "sha256": "d67e9503e0bda7054958cd83625382c0cd53b44841b93dee342f4cf1a177614f"
+  },
+  "tas585-lat.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/tas/gn/v20190627/lat/0",
+    "bytes": 970,
+    "sha256": "1349dff65fce312a3204904b22ffd69c8151633b81e798c5026be20ecae46aa5"
+  },
+  "tas585-lon.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/tas/gn/v20190627/lon/0",
+    "bytes": 617,
+    "sha256": "56d30db90cf2ddd7fad6d4964fb93034e063dfd42bbcd1eadbf3f80204cf546b"
+  },
+  "tas585-time.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/tas/gn/v20190627/time/0",
+    "bytes": 1691,
+    "sha256": "a576b41d4aca945a186fa1d64d872f9ab5638bd005e6e62fcc2595363e084098"
+  },
+  "tas585-lat_bnds.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/tas/gn/v20190627/lat_bnds/0.0",
+    "bytes": 1865,
+    "sha256": "6df6f645fa8357d610e54038e1c2053b56c04ce50b4b9c4cb04e8e6ff80c1227"
+  },
+  "tas585-lon_bnds.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/tas/gn/v20190627/lon_bnds/0.0",
+    "bytes": 971,
+    "sha256": "3688ffcda57281e8411dce68755eadc531b5114629c12f25fdf0073f46f1044d"
+  },
+  "tas585-time_bnds.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/tas/gn/v20190627/time_bnds/0.0",
+    "bytes": 2654,
+    "sha256": "beda7679b6659d3345ff5215846d757927fa5e0188757ea9c67ebcb620f1b975"
+  },
+  "tas585-data.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/tas/gn/v20190627/tas/1.0.0",
+    "bytes": 34134259,
+    "sha256": "60ec5d8e4657bf9062707cb8abc505174dad925370687d40ce03a4e8a3f690e1"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "tas": {
+    "decoded_block_bytes": 78643200,
+    "compressed_block_bytes": 34214144,
+    "first_ms": 62.809,
+    "repeat_median_ms": 42.891,
+    "units": "K",
+    "grid_shape": [
+      128,
+      256
+    ],
+    "date": "2100-01-16 12:00:00"
+  },
+  "uas": {
+    "decoded_block_bytes": 126091264,
+    "compressed_block_bytes": 8160481,
+    "first_ms": 35.484,
+    "repeat_median_ms": 33.938,
+    "units": "m s-1",
+    "grid_shape": [
+      128,
+      256
+    ],
+    "date": "2100-01-16 12:00:00"
+  },
+  "vas": {
+    "decoded_block_bytes": 124911616,
+    "compressed_block_bytes": 9330769,
+    "first_ms": 34.343,
+    "repeat_median_ms": 33.206,
+    "units": "m s-1",
+    "grid_shape": [
+      128,
+      256
+    ],
+    "date": "2100-01-16 12:00:00"
+  },
+  "prepared_tas_frame": {
+    "file_bytes": 131200,
+    "repeat_median_ms": 0.275
+  },
+  "wind_speed_mps_max": 12.204047203063965
+}
