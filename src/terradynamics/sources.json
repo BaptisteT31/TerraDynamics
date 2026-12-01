@@ -173,5 +173,185 @@
     "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MPI-M/MPI-ESM1-2-LR/ssp585/r1i1p1f1/Amon/tas/gn/v20190710/tas/0.0.0",
     "bytes": 20665712,
     "sha256": "5900bc31eca736d196616597fb6d4df487755d36a0885faf18a6f3329478dfaa"
+  },
+  "uas-meta.json": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/uas/gn/v20190627/.zmetadata",
+    "bytes": 10395,
+    "sha256": "f5ccb9f90424288dc32b3167091faa5abd9b9c901c35a92db03dc3f2cc5fef84"
+  },
+  "uas-lat.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/uas/gn/v20190627/lat/0",
+    "bytes": 970,
+    "sha256": "1349dff65fce312a3204904b22ffd69c8151633b81e798c5026be20ecae46aa5"
+  },
+  "uas-lon.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/uas/gn/v20190627/lon/0",
+    "bytes": 617,
+    "sha256": "56d30db90cf2ddd7fad6d4964fb93034e063dfd42bbcd1eadbf3f80204cf546b"
+  },
+  "uas-lat_bnds.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/uas/gn/v20190627/lat_bnds/0.0",
+    "bytes": 1865,
+    "sha256": "6df6f645fa8357d610e54038e1c2053b56c04ce50b4b9c4cb04e8e6ff80c1227"
+  },
+  "uas-lon_bnds.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/uas/gn/v20190627/lon_bnds/0.0",
+    "bytes": 971,
+    "sha256": "3688ffcda57281e8411dce68755eadc531b5114629c12f25fdf0073f46f1044d"
+  },
+  "uas-time.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/uas/gn/v20190627/time/0",
+    "bytes": 1691,
+    "sha256": "a576b41d4aca945a186fa1d64d872f9ab5638bd005e6e62fcc2595363e084098"
+  },
+  "uas-time_bnds.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/uas/gn/v20190627/time_bnds/0.0",
+    "bytes": 2654,
+    "sha256": "beda7679b6659d3345ff5215846d757927fa5e0188757ea9c67ebcb620f1b975"
+  },
+  "uas-height.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/uas/gn/v20190627/height/0",
+    "bytes": 8,
+    "sha256": "24b1f4ef66b650ff816e519b01742ff1753733d36e1b4c3e3b52743168915b1f"
+  },
+  "uas-data.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/uas/gn/v20190627/uas/1.0.0",
+    "bytes": 8160481,
+    "sha256": "bd8413b69317302a1f61f5002092caae1327f0a36c977232af1534bf252d2155"
+  },
+  "vas-meta.json": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/vas/gn/v20190627/.zmetadata",
+    "bytes": 10376,
+    "sha256": "4b5b7c63a10a1c68ee6d6c6d93eaa54e2d50e203bc60f1359abc0b483e8ab248"
+  },
+  "vas-lat.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/vas/gn/v20190627/lat/0",
+    "bytes": 970,
+    "sha256": "1349dff65fce312a3204904b22ffd69c8151633b81e798c5026be20ecae46aa5"
+  },
+  "vas-lon.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/vas/gn/v20190627/lon/0",
+    "bytes": 617,
+    "sha256": "56d30db90cf2ddd7fad6d4964fb93034e063dfd42bbcd1eadbf3f80204cf546b"
+  },
+  "vas-lat_bnds.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/vas/gn/v20190627/lat_bnds/0.0",
+    "bytes": 1865,
+    "sha256": "6df6f645fa8357d610e54038e1c2053b56c04ce50b4b9c4cb04e8e6ff80c1227"
+  },
+  "vas-lon_bnds.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/vas/gn/v20190627/lon_bnds/0.0",
+    "bytes": 971,
+    "sha256": "3688ffcda57281e8411dce68755eadc531b5114629c12f25fdf0073f46f1044d"
+  },
+  "vas-time.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/vas/gn/v20190627/time/0",
+    "bytes": 1691,
+    "sha256": "a576b41d4aca945a186fa1d64d872f9ab5638bd005e6e62fcc2595363e084098"
+  },
+  "vas-time_bnds.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/vas/gn/v20190627/time_bnds/0.0",
+    "bytes": 2654,
+    "sha256": "beda7679b6659d3345ff5215846d757927fa5e0188757ea9c67ebcb620f1b975"
+  },
+  "vas-height.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/vas/gn/v20190627/height/0",
+    "bytes": 8,
+    "sha256": "24b1f4ef66b650ff816e519b01742ff1753733d36e1b4c3e3b52743168915b1f"
+  },
+  "vas-data.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/vas/gn/v20190627/vas/1.0.0",
+    "bytes": 9330769,
+    "sha256": "a4b8b4f78721e50dc9649113e814d679ecbdd94b4524b6071435fce151bd41aa"
+  },
+  "uas585-meta.json": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/uas/gn/v20190627/.zmetadata",
+    "bytes": 10395,
+    "sha256": "e21e28e6d058eeaaa65fa8333cafd3189119a04162193b11bc73405e8c59147c"
+  },
+  "uas585-lat.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/uas/gn/v20190627/lat/0",
+    "bytes": 970,
+    "sha256": "1349dff65fce312a3204904b22ffd69c8151633b81e798c5026be20ecae46aa5"
+  },
+  "uas585-lon.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/uas/gn/v20190627/lon/0",
+    "bytes": 617,
+    "sha256": "56d30db90cf2ddd7fad6d4964fb93034e063dfd42bbcd1eadbf3f80204cf546b"
+  },
+  "uas585-lat_bnds.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/uas/gn/v20190627/lat_bnds/0.0",
+    "bytes": 1865,
+    "sha256": "6df6f645fa8357d610e54038e1c2053b56c04ce50b4b9c4cb04e8e6ff80c1227"
+  },
+  "uas585-lon_bnds.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/uas/gn/v20190627/lon_bnds/0.0",
+    "bytes": 971,
+    "sha256": "3688ffcda57281e8411dce68755eadc531b5114629c12f25fdf0073f46f1044d"
+  },
+  "uas585-time.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/uas/gn/v20190627/time/0",
+    "bytes": 1691,
+    "sha256": "a576b41d4aca945a186fa1d64d872f9ab5638bd005e6e62fcc2595363e084098"
+  },
+  "uas585-time_bnds.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/uas/gn/v20190627/time_bnds/0.0",
+    "bytes": 2654,
+    "sha256": "beda7679b6659d3345ff5215846d757927fa5e0188757ea9c67ebcb620f1b975"
+  },
+  "uas585-height.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/uas/gn/v20190627/height/0",
+    "bytes": 8,
+    "sha256": "24b1f4ef66b650ff816e519b01742ff1753733d36e1b4c3e3b52743168915b1f"
+  },
+  "uas585-data.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/uas/gn/v20190627/uas/1.0.0",
+    "bytes": 8047238,
+    "sha256": "6af93fa9a857270fd30ff38d44d748f440657ee18674790e79ded7fb200546aa"
+  },
+  "vas585-meta.json": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/vas/gn/v20190627/.zmetadata",
+    "bytes": 10376,
+    "sha256": "7242fbcd936fb65155a11c2de43a6ed9c0a03c7acadc207ffd4c864c3756dd19"
+  },
+  "vas585-lat.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/vas/gn/v20190627/lat/0",
+    "bytes": 970,
+    "sha256": "1349dff65fce312a3204904b22ffd69c8151633b81e798c5026be20ecae46aa5"
+  },
+  "vas585-lon.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/vas/gn/v20190627/lon/0",
+    "bytes": 617,
+    "sha256": "56d30db90cf2ddd7fad6d4964fb93034e063dfd42bbcd1eadbf3f80204cf546b"
+  },
+  "vas585-lat_bnds.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/vas/gn/v20190627/lat_bnds/0.0",
+    "bytes": 1865,
+    "sha256": "6df6f645fa8357d610e54038e1c2053b56c04ce50b4b9c4cb04e8e6ff80c1227"
+  },
+  "vas585-lon_bnds.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/vas/gn/v20190627/lon_bnds/0.0",
+    "bytes": 971,
+    "sha256": "3688ffcda57281e8411dce68755eadc531b5114629c12f25fdf0073f46f1044d"
+  },
+  "vas585-time.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/vas/gn/v20190627/time/0",
+    "bytes": 1691,
+    "sha256": "a576b41d4aca945a186fa1d64d872f9ab5638bd005e6e62fcc2595363e084098"
+  },
+  "vas585-time_bnds.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/vas/gn/v20190627/time_bnds/0.0",
+    "bytes": 2654,
+    "sha256": "beda7679b6659d3345ff5215846d757927fa5e0188757ea9c67ebcb620f1b975"
+  },
+  "vas585-height.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/vas/gn/v20190627/height/0",
+    "bytes": 8,
+    "sha256": "24b1f4ef66b650ff816e519b01742ff1753733d36e1b4c3e3b52743168915b1f"
+  },
+  "vas585-data.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/vas/gn/v20190627/vas/1.0.0",
+    "bytes": 9215811,
+    "sha256": "28cd06f16e70d0764e98ee823f398b0e8c543a781b5867cc615818ffd436a6e3"
   }
 }

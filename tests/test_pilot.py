@@ -14,6 +14,7 @@ from PIL import Image
 from terradynamics.api import create_app
 from terradynamics.climate import NativeGrid, annual_mean, load_months
 from terradynamics.product import PilotProduct
+from terradynamics.wind import direction_from, projected_arrow
 
 
 class GridTests(unittest.TestCase):
@@ -60,6 +61,25 @@ class GridTests(unittest.TestCase):
         with patch("terradynamics.climate.read_block", side_effect=read_chunk):
             values = load_months(Path("."), {"tas/.zarray": spec}, "tas", positions)
         np.testing.assert_array_equal(values[:, 0, 0], [10, 20, 30, 40])
+
+
+class WindVectorTests(unittest.TestCase):
+    def test_origin_convention_and_calm(self):
+        self.assertEqual(direction_from(1, 0), 270)
+        self.assertEqual(direction_from(0, 1), 180)
+        self.assertEqual(direction_from(0, -1), 0)
+        self.assertEqual(direction_from(-1, 0), 90)
+        self.assertIsNone(direction_from(0, 0))
+        self.assertIsNone(direction_from(math.nan, 2))
+
+    def test_arrows_follow_flow_and_correct_longitude_scale(self):
+        east, vertical = projected_arrow(1, 0, 50)
+        self.assertGreater(east, 0)
+        self.assertEqual(vertical, 0)
+        east, vertical = projected_arrow(1, 1, 60)
+        self.assertGreater(east, abs(vertical))
+        self.assertLess(vertical, 0)
+        self.assertIsNone(projected_arrow(0.01, 0, 10))
 
 
 class ContractTests(unittest.TestCase):
@@ -109,7 +129,8 @@ class PilotTests(unittest.TestCase):
         self.assertTrue(first.matches_support(second))
         with TestClient(create_app(local, Path("apps/web/dist")), base_url="http://localhost") as client:
             catalogue = client.get("/api/v1/catalog").json()
-            miroc = [p for p in catalogue["products"] if p["model"]["id"] == "MIROC6"]
+            miroc = [p for p in catalogue["products"] if p["model"]["id"] == "MIROC6"
+                     and p["variable"]["id"] == "tas"]
             self.assertEqual([p["scenario"]["id"] for p in miroc], ["ssp245", "ssp585"])
             self.assertTrue(catalogue["comparison_available"])
             params = {"lat": 46.16, "lon": -1.22}
@@ -153,6 +174,39 @@ class PilotTests(unittest.TestCase):
             self.assertIsNone(pole["native_cell"])
             self.assertTrue(all(value["value"] is None for value in pole["values"]))
             self.assertEqual(client.get("/api/v1/frames/2069.png?model=MPI-ESM1-2-LR").status_code, 404)
+
+
+    @unittest.skipUnless(all(Path(f"local-data/active-miroc6-{s}-wind.json").is_file()
+                             for s in ("ssp245", "ssp585")),
+                         "prepare both wind scenarios first")
+    def test_available_native_monthly_wind_magnitude_and_arrows(self):
+        local = Path("local-data")
+        first = PilotProduct.active(local, "ssp245", "MIROC6", "wind")
+        second = PilotProduct.active(local, "ssp585", "MIROC6", "wind")
+        self.assertTrue(first.matches_support(second))
+        row, col = first.grid.index(46.16, -1.22)
+        eastward, northward = (float(field[0, row, col]) for field in first.components)
+        with TestClient(create_app(local, Path("apps/web/dist")), base_url="http://localhost") as client:
+            catalogue = client.get("/api/v1/catalog").json()
+            self.assertEqual(catalogue["comparisons_by_variable"]["wind"], {"MIROC6": ["monthly"]})
+            point = client.get("/api/v1/series", params={
+                "lat": 46.16, "lon": -1.22, "variable": "wind",
+            }).json()
+            self.assertEqual(point["units"], "m/s")
+            self.assertEqual(len(point["values"]), 12)
+            self.assertEqual(point["values"][0]["value"], round(math.hypot(eastward, northward), 2))
+            self.assertEqual(point["values"][0]["eastward_mps"], round(eastward, 2))
+            self.assertEqual(point["values"][0]["northward_mps"], round(northward, 2))
+            magnitude = client.get("/api/v1/frames/2100-01.png?variable=wind")
+            arrows = client.get("/api/v1/frames/2100-01.png?variable=wind&arrows=true")
+            self.assertEqual(magnitude.status_code, 200)
+            self.assertEqual(arrows.status_code, 200)
+            self.assertNotEqual(magnitude.content, arrows.content)
+            manifest = client.get("/api/v1/manifest?variable=wind").json()
+            self.assertEqual(manifest["variable"]["height_m"], 10)
+            self.assertEqual(set(manifest["sources"]["cmip6"]["components"]), {"uas", "vas"})
+            invalid = client.get("/api/v1/series?lat=0&lon=0&variable=wind&period=annual")
+            self.assertEqual(invalid.status_code, 404)
 
 
 if __name__ == "__main__":

@@ -1,13 +1,15 @@
 export type Location = { lat: number; lon: number };
 
 export type Period = "annual" | "monthly";
+export type Variable = "tas" | "wind";
 
 export type Frame = {
   id: string;
   period?: Period;
   start: string;
   end: string;
-  global_mean_c: number | null;
+  global_mean_c?: number | null;
+  global_mean_mps?: number | null;
 };
 
 export type Product = {
@@ -15,7 +17,7 @@ export type Product = {
   revision: string;
   scenario: { id: string; label: string };
   model: { id: string; member: string; nominal_resolution: string; shape: [number, number] };
-  variable: { id: string; height_m: number; units: string; source_units: string; calendar: string };
+  variable: { id: Variable; height_m: number; units: string; source_units: string; calendar: string };
   spatial_support?: { latitude_bounds: [number, number]; coverage_fraction: number };
   render: { size: [number, number]; palette: [number, string][] };
   frames: Frame[];
@@ -28,13 +30,17 @@ export type Product = {
 export type Catalog = {
   products: Product[];
   comparisons_by_model?: Record<string, Period[]>;
+  comparisons_by_variable?: Partial<Record<Variable, Record<string, Period[]>>>;
   comparison_available?: boolean;
 };
 
 export type Series = {
   native_cell: Location | null;
   units: string;
-  values: Array<{ id: string; value: number | null }>;
+  values: Array<{
+    id: string; value: number | null; eastward_mps?: number | null;
+    northward_mps?: number | null; from_deg?: number | null;
+  }>;
 };
 
 export type MapProps = {

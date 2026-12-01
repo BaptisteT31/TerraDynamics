@@ -1,4 +1,10 @@
 const fr = {
+  variable: "Variable climatique", temperature: "Température", wind: "Vent",
+  windTitle: "Vent de surface", windIntro: "Composantes moyennes mensuelles à 10 m du sol",
+  windLegend: "Norme du vent moyen (m/s)", windMapLabel: "Vent de surface. Cliquez pour interroger une maille.",
+  windMethod: "La couleur représente la norme des composantes mensuelles. Les flèches montrent le sens du flux.",
+  windMean: "Norme moyenne sur la grille", arrows: "Flèches",
+  eastward: "Composante est", northward: "Composante nord", directionFrom: "Provenance du vent", directionHint: "En degrés depuis le nord géographique, dans le sens horaire",
   explorer: "Explorateur climatique", local: "Données locales", title: "Température de l’air",
   intro: "Moyennes mensuelles à 2 m du sol", annualIntro: "Moyennes annuelles à 2 m du sol", projection: "Projection CMIP6", dataset: "Jeu de données",
   experiment: "Scénario climatique", period: "Fréquence",
@@ -26,6 +32,12 @@ const fr = {
 };
 
 const en: typeof fr = {
+  variable: "Climate variable", temperature: "Temperature", wind: "Wind",
+  windTitle: "Near-surface wind", windIntro: "Monthly mean components 10 m above the surface",
+  windLegend: "Mean-wind magnitude (m/s)", windMapLabel: "Near-surface wind. Click to inspect a grid cell.",
+  windMethod: "Colour shows the magnitude of the monthly components. Arrows point along the flow.",
+  windMean: "Mean magnitude over grid", arrows: "Arrows",
+  eastward: "Eastward component", northward: "Northward component", directionFrom: "Wind from", directionHint: "Degrees clockwise from true north",
   explorer: "Climate explorer", local: "Local data", title: "Air temperature",
   intro: "Monthly means 2 m above the surface", annualIntro: "Annual means 2 m above the surface", projection: "CMIP6 projection", dataset: "Dataset",
   experiment: "Climate scenario", period: "Frequency",

@@ -55,15 +55,23 @@ class NativeGrid:
         x = np.searchsorted(self.lon_bounds[:, 1], wrapped, side="right")
         return np.clip(y, 0, self.lat.size - 1), np.clip(x, 0, self.lon.size - 1)
 
-    def global_mean(self, kelvin):
+    def area_mean(self, values):
         lat_weight = np.diff(np.sin(np.deg2rad(self.lat_bounds)), axis=1)
         lon_weight = np.diff(np.deg2rad(self.lon_bounds), axis=1).T
         weights = lat_weight * lon_weight
-        present = np.isfinite(kelvin)
+        present = np.isfinite(values)
         total = weights[present].sum()
         if total == 0:
             return None
-        return float(np.sum(kelvin[present] * weights[present]) / total - 273.15)
+        return float(np.sum(values[present] * weights[present]) / total)
+
+    def global_mean(self, kelvin):
+        average = self.area_mean(kelvin)
+        return None if average is None else average - 273.15
+
+    def matches(self, other):
+        return all(np.array_equal(getattr(self, axis), getattr(other, axis))
+                   for axis in ("lat", "lon", "lat_bounds", "lon_bounds"))
 
 
 FIRST_YEAR, LAST_YEAR = 2070, 2100
@@ -80,8 +88,8 @@ def frame_metadata(frame_id, period, start, stop):
     return {"id": frame_id, "period": period, "start": start.isoformat(), "end": stop.isoformat()}
 
 
-def load_months(cache, metadata, prefix, selected):
-    spec = metadata["tas/.zarray"]
+def load_months(cache, metadata, prefix, selected, variable="tas"):
+    spec = metadata[f"{variable}/.zarray"]
     chunk_time, *spatial_chunks = spec["chunks"]
     if spatial_chunks != spec["shape"][1:]:
         raise ValueError("This atlas requires full spatial slices in each source chunk")
@@ -90,7 +98,7 @@ def load_months(cache, metadata, prefix, selected):
     output = np.empty((len(selected), *spatial_chunks), dtype=np.float32)
     for chunk in np.unique(chunks):
         filename = f"{prefix}-data.bin" if chunk == 1 else f"{prefix}-data-{chunk}.bin"
-        block = read_block(cache, metadata, "tas", filename)
+        block = read_block(cache, metadata, variable, filename)
         positions = np.flatnonzero(chunks == chunk)
         output[positions] = block[selected[positions] % chunk_time]
         del block
@@ -98,19 +106,12 @@ def load_months(cache, metadata, prefix, selected):
     return output
 
 
-def read_temperature(cache, scenario, model):
-    prefix = source_prefix(scenario, model)
-    metadata = json.loads((cache / f"{prefix}-meta.json").read_text(encoding="utf-8"))["metadata"]
-    source = metadata[".zattrs"]
-    tas = metadata["tas/.zattrs"]
-    if (source.get("source_id"), source.get("experiment_id"),
-            source.get("variant_label"), tas.get("units"), tas.get("standard_name")) != (
-            model, scenario, "r1i1p1f1", "K", "air_temperature"):
-        raise ValueError("Unexpected product or units in the pinned source")
-    if tas.get("_ARRAY_DIMENSIONS") != ["time", "lat", "lon"]:
-        raise ValueError("Unexpected dimension order in the pinned source")
-    grid = NativeGrid(*(read_block(cache, metadata, axis, f"{prefix}-{axis}.bin")
+def read_grid(cache, metadata, prefix):
+    return NativeGrid(*(read_block(cache, metadata, axis, f"{prefix}-{axis}.bin")
                         for axis in ("lat", "lon", "lat_bnds", "lon_bnds")))
+
+
+def read_month_axis(cache, metadata, prefix, first_year, last_year):
     time = metadata["time/.zattrs"]
     bounds_meta = metadata["time_bnds/.zattrs"]
     if bounds_meta.get("calendar", time["calendar"]) != time["calendar"]:
@@ -122,13 +123,13 @@ def read_temperature(cache, scenario, model):
         bounds_meta.get("units", time["units"]), calendar=time["calendar"],
     )
     selected = np.array(sorted(
-        (i for i, t in enumerate(timesteps) if FIRST_YEAR <= t.year <= LAST_YEAR),
+        (i for i, t in enumerate(timesteps) if first_year <= t.year <= last_year),
         key=lambda index: timesteps[index],
     ), dtype=np.intp)
-    expected_months = [(year, month) for year in range(FIRST_YEAR, LAST_YEAR + 1)
+    expected_months = [(year, month) for year in range(first_year, last_year + 1)
                        for month in range(1, 13)]
     if [(timesteps[i].year, timesteps[i].month) for i in selected] != expected_months:
-        raise ValueError("Expected a complete monthly axis between 2070 and 2100")
+        raise ValueError(f"Expected a complete monthly axis between {first_year} and {last_year}")
 
     boundaries = dated_bounds[selected]
     durations = []
@@ -145,6 +146,24 @@ def read_temperature(cache, scenario, model):
             raise ValueError("Expected nonzero whole-day monthly intervals")
         durations.append(hours / 24)
 
+    return selected, boundaries, durations, time["calendar"]
+
+
+def read_temperature(cache, scenario, model):
+    prefix = source_prefix(scenario, model)
+    metadata = json.loads((cache / f"{prefix}-meta.json").read_text(encoding="utf-8"))["metadata"]
+    source = metadata[".zattrs"]
+    tas = metadata["tas/.zattrs"]
+    if (source.get("source_id"), source.get("experiment_id"),
+            source.get("variant_label"), tas.get("units"), tas.get("standard_name")) != (
+            model, scenario, "r1i1p1f1", "K", "air_temperature"):
+        raise ValueError("Unexpected product or units in the pinned source")
+    if tas.get("_ARRAY_DIMENSIONS") != ["time", "lat", "lon"]:
+        raise ValueError("Unexpected dimension order in the pinned source")
+    grid = read_grid(cache, metadata, prefix)
+    selected, boundaries, durations, calendar = read_month_axis(
+        cache, metadata, prefix, FIRST_YEAR, LAST_YEAR)
+
     monthly = load_months(cache, metadata, prefix, selected)
     annual = []
     frames = []
@@ -157,4 +176,4 @@ def read_temperature(cache, scenario, model):
     for frame_id, (start, stop) in zip(MONTHLY_IDS, boundaries[-12:], strict=True):
         frames.append(frame_metadata(frame_id, "monthly", start, stop))
     kelvin = np.concatenate((np.stack(annual), monthly[-12:]))
-    return grid, kelvin, frames, source, time["calendar"]
+    return grid, kelvin, frames, source, calendar

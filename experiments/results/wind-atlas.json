@@ -1,0 +1,35 @@
+{
+  "platform": "Windows, Python 3.13",
+  "scope": "Checks against the pinned source components on the native MIROC6 grid at 46.16 N, 1.22 W",
+  "january_2100_ssp245_both_components_match_phase_0": true,
+  "products": [
+    {
+      "scenario": "ssp245",
+      "revision": "6069c779b4482d15df649e58a1e5af6e6b34447db6274813aaf34c4a90e08ffc",
+      "frames": 12,
+      "finite_cells": 393216,
+      "maximum_mps": 16.966968536376953,
+      "january_point": {
+        "id": "2100-01",
+        "value": 2.9,
+        "eastward_mps": 2.65,
+        "northward_mps": 1.19,
+        "from_deg": 246
+      }
+    },
+    {
+      "scenario": "ssp585",
+      "revision": "a7c4bb278d7d11e94fd73046e450b170e6d1839d53006127be1149d769181bc4",
+      "frames": 12,
+      "finite_cells": 393216,
+      "maximum_mps": 18.542287826538086,
+      "january_point": {
+        "id": "2100-01",
+        "value": 3.96,
+        "eastward_mps": 2.54,
+        "northward_mps": 3.05,
+        "from_deg": 220
+      }
+    }
+  ]
+}

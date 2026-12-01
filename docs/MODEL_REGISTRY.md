@@ -4,7 +4,7 @@ A registry entry is scoped to an adapter, a version, a product and a validation 
 
 | Candidate | Inputs → outputs and support | Limits and evidence | Local status |
 |---|---|---|---|
-| CMIP6 ESM outputs | Published experiment and member → field at declared grid/time/units | Coverage varies by experiment, source and variable. Free-running projections are conditional. The [2070–2100 atlas](ATLAS_2070_2100.md) covers two models and two scenarios on their published grids. | Four temperature products tested locally |
+| CMIP6 ESM outputs | Published experiment and member → field at declared grid/time/units | Coverage varies by experiment, source and variable. Free-running projections are conditional. The [2070–2100 atlas](ATLAS_2070_2100.md) covers two models and two scenarios on their published grids. The [wind atlas](WIND_ATLAS_2100.md) adds two MIROC6 monthly wind products. | Six products tested locally |
 | ERA5 | Assimilated observations and forecast model → reanalysis fields | Identified assimilation, resolution and bias by variable and product. | Proposed adapter |
 | FaIR 2.2.4 | Global emissions / concentrations / forcings → concentrations, radiative forcing, temperature and energy diagnostics | Apache-2.0 code. Calibration v1.4.1 and upstream illustrative drafts have separate versions. Needs user-input and SSP validation. | Upstream-input trial tested |
 | Hector / MAGICC | Global drivers → global reduced climate outputs | Alternative assumptions for structural comparison. Review actual releases, licence and input terms. | Evaluated as candidates |

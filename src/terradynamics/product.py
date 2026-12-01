@@ -13,10 +13,14 @@ import numpy as np
 from PIL import Image
 
 from . import __version__
-from .assets import DEFAULT_MODEL, DEFAULT_SCENARIO, MODELS, SCENARIOS, sha256, source_prefix, verified_sources
+from .assets import (DEFAULT_MODEL, DEFAULT_SCENARIO, DEFAULT_VARIABLE, MODELS, SCENARIOS,
+                     sha256, source_prefix, verified_sources)
 from .climate import ANNUAL_IDS, MONTHLY_IDS, NativeGrid, read_temperature
+from .wind import (ARROW_LATITUDE_LIMIT, ARROW_MIN_MAGNITUDE, WIND_SCALE,
+                   direction_from, draw_arrows, read_wind)
 
 RECIPE = "native-cell-monthly-and-annual-3"
+WIND_RECIPE = "native-monthly-vector-1"
 WIDTH, HEIGHT = 1024, 512
 SCALE = [
     (-55, "#293a87"), (-40, "#305ec7"), (-25, "#318bc9"),
@@ -25,15 +29,22 @@ SCALE = [
 ]
 
 
-def active_path(root, scenario, model):
+def active_path(root, scenario, model, variable=DEFAULT_VARIABLE):
+    if variable != DEFAULT_VARIABLE:
+        return root / f"active-{model.lower()}-{scenario}-{variable}.json"
     if model != DEFAULT_MODEL:
         return root / f"active-{model.lower()}-{scenario}.json"
     return root / ("active.json" if scenario == DEFAULT_SCENARIO else f"active-{scenario}.json")
 
 
-def product_id(scenario, model, legacy=False):
-    interval = "2100" if legacy else f"{ANNUAL_IDS[0]}-{ANNUAL_IDS[-1]}"
-    return f"{model.lower()}-tas-{scenario}-{interval}"
+def product_id(scenario, model, legacy=False, *, variable=DEFAULT_VARIABLE):
+    interval = "2100" if legacy or variable == "wind" else f"{ANNUAL_IDS[0]}-{ANNUAL_IDS[-1]}"
+    return f"{model.lower()}-{variable}-{scenario}-{interval}"
+
+
+def frame_filename(frame_id, variable, arrows=False):
+    layer = "wind-arrows" if variable == "wind" and arrows else variable
+    return f"{layer}-{frame_id}.png"
 
 
 def frame_period(frame):
@@ -53,12 +64,12 @@ def json_bytes(value):
     return (json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode()
 
 
-def write_frame(path, grid, values):
+def render_frame(grid, values, palette, offset):
     longitudes = -180 + (np.arange(WIDTH) + 0.5) * 360 / WIDTH
     latitudes = 90 - (np.arange(HEIGHT) + 0.5) * 180 / HEIGHT
     rows, cols = grid.index(latitudes[:, None], longitudes[None, :])
-    cells = values[rows, cols].astype(np.float64) - 273.15
-    breaks, colors = zip(*SCALE)
+    cells = values[rows, cols].astype(np.float64) - offset
+    breaks, colors = zip(*palette)
     rgb = np.array([list(bytes.fromhex(color[1:])) for color in colors])
     rgba = np.zeros((HEIGHT, WIDTH, 4), dtype=np.uint8)
     present = grid.contains_latitude(latitudes[:, None]) & np.isfinite(cells)
@@ -67,31 +78,65 @@ def write_frame(path, grid, values):
             np.interp(cells[present], breaks, rgb[:, channel])
         ).astype(np.uint8)
     rgba[:, :, 3][present] = 255
-    Image.fromarray(rgba).save(path, optimize=True)
+    return Image.fromarray(rgba)
 
 
-def build_product(cache, data_root, scenario=DEFAULT_SCENARIO, model=DEFAULT_MODEL):
-    assets = verified_sources(cache, scenario, model)
+def render_frames(staging, grid, fields, frames, variable, vectors, palette):
+    wind = variable == "wind"
+    offset = 0 if wind else 273.15
+    for index, (frame, field) in enumerate(zip(frames, fields, strict=True)):
+        image = render_frame(grid, field, palette, offset)
+        name = frame_filename(frame["id"], variable)
+        image.save(staging / name, optimize=True)
+        average = grid.area_mean(field)
+        frame["image"] = name
+        frame["global_mean_mps" if wind else "global_mean_c"] = (
+            None if average is None else round(average - offset, 2)
+        )
+        if wind:
+            arrow_name = frame_filename(frame["id"], variable, arrows=True)
+            draw_arrows(image, grid, *vectors[:, index])
+            image.save(staging / arrow_name, optimize=True)
+            frame["image_arrows"] = arrow_name
+
+
+def build_product(cache, data_root, scenario=DEFAULT_SCENARIO, model=DEFAULT_MODEL,
+                  variable=DEFAULT_VARIABLE):
+    assets = verified_sources(cache, scenario, model, variable)
+    wind = variable == "wind"
+    recipe = WIND_RECIPE if wind else RECIPE
     software = {"terradynamics": __version__}
     software.update({name: version(name) for name in ("numpy", "cftime", "numcodecs", "Pillow")})
-    digest = hashlib.sha256(json_bytes([RECIPE, software, assets])).hexdigest()
+    digest = hashlib.sha256(json_bytes([recipe, software, assets])).hexdigest()
     data_root.mkdir(exist_ok=True, parents=True)
     builds = data_root / "builds"
     builds.mkdir(exist_ok=True)
     target = builds / digest
     if not target.is_dir():
-        grid, values, frames, source, calendar = read_temperature(cache, scenario, model)
+        if wind:
+            grid, vectors, frames, component_sources, calendar = read_wind(cache, scenario, model)
+            values = np.hypot(*vectors)
+            source = component_sources["uas"]
+            arrays = {"uas": vectors[0], "vas": vectors[1]}
+            palette = WIND_SCALE
+            variable_info = {"id": "wind", "height_m": 10, "units": "m/s", "source_units": "m s-1",
+                             "calendar": calendar, "frequencies": ["monthly"],
+                             "components": ["uas", "vas"],
+                             "statistic": "magnitude of monthly mean wind components"}
+        else:
+            grid, values, frames, source, calendar = read_temperature(cache, scenario, model)
+            vectors = None
+            arrays = {"tas": values}
+            palette = SCALE
+            variable_info = {"id": "tas", "height_m": 2, "units": "°C", "source_units": "K",
+                             "calendar": calendar, "frequencies": ["annual", "monthly"]}
         with TemporaryDirectory(prefix=".build-", dir=builds) as pending:
             staging = Path(pending) / "product"
             staging.mkdir()
             np.savez(staging / "grid.npz", lat=grid.lat, lon=grid.lon,
-                     lat_bounds=grid.lat_bounds, lon_bounds=grid.lon_bounds, tas=values)
+                     lat_bounds=grid.lat_bounds, lon_bounds=grid.lon_bounds, **arrays)
             shutil.copyfile(cache / "ne-coastline.geojson", staging / "coastline.geojson")
-            for frame, kelvin in zip(frames, values, strict=True):
-                name = f"tas-{frame['id']}.png"
-                write_frame(staging / name, grid, kelvin)
-                average = grid.global_mean(kelvin)
-                frame.update(image=name, global_mean_c=None if average is None else round(average, 2))
+            render_frames(staging, grid, values, frames, variable, vectors, palette)
             model_info = {
                 "id": model,
                 "member": source["variant_label"],
@@ -102,21 +147,18 @@ def build_product(cache, data_root, scenario=DEFAULT_SCENARIO, model=DEFAULT_MOD
             }
             manifest = {
                 "schema_version": 2,
-                "id": product_id(scenario, model),
+                "id": product_id(scenario, model, variable=variable),
                 "revision": digest,
                 "built_at": datetime.now(timezone.utc).isoformat(),
-                "recipe": RECIPE,
+                "recipe": recipe,
                 "software": software,
                 "status": "physical_model_projection",
                 "scenario": {"id": scenario, "label": SCENARIOS[scenario]},
                 "model": model_info,
-                "variable": {"id": "tas", "height_m": 2, "units": "°C",
-                             "source_units": "K", "calendar": calendar,
-                             "frequencies": ["annual", "monthly"]},
-                "annual_mean_method": "weight native monthly means by the duration of their CF time bounds",
+                "variable": variable_info,
                 "time_order_method": "sort by decoded time while preserving original source indices",
                 "render": {"size": [WIDTH, HEIGHT], "bounds": [-180, -90, 180, 90],
-                           "crs": "EPSG:4326", "palette": SCALE,
+                           "crs": "EPSG:4326", "palette": palette,
                            "method": "colorize the native containing cell"},
                 "point_method": "return the value of the native cell containing the selected coordinates",
                 "global_mean_method": "spherical area-weighted mean over valid cells using published bounds",
@@ -130,7 +172,7 @@ def build_product(cache, data_root, scenario=DEFAULT_SCENARIO, model=DEFAULT_MOD
                     "cmip6": {
                         "licence": source_licence(source),
                         "tracking_id": source["tracking_id"],
-                        "version": assets[f"{source_prefix(scenario, model)}-meta.json"]["url"].split("/")[-2],
+                        "version": assets[f"{source_prefix(scenario, model, 'uas' if wind else 'tas')}-meta.json"]["url"].split("/")[-2],
                         "documentation": MODELS[model],
                         "further_information": source.get("further_info_url"),
                         "access": "https://registry.opendata.aws/cmip6/",
@@ -145,18 +187,35 @@ def build_product(cache, data_root, scenario=DEFAULT_SCENARIO, model=DEFAULT_MOD
                 },
                 "outputs": {file.name: sha256(file) for file in sorted(staging.iterdir())},
             }
+            if wind:
+                manifest["sources"]["cmip6"]["components"] = {
+                    component: {
+                        "licence": source_licence(metadata),
+                        "tracking_id": metadata["tracking_id"],
+                        "version": assets[f"{source_prefix(scenario, model, component)}-meta.json"]["url"].split("/")[-2],
+                        "further_information": metadata.get("further_info_url"),
+                    } for component, metadata in component_sources.items()
+                }
+                manifest["render"]["arrows"] = {
+                    "direction": "towards the flow, corrected for the equiangular projection",
+                    "native_stride": [8, 12],
+                    "latitude_limit": ARROW_LATITUDE_LIMIT,
+                    "minimum_magnitude_mps": ARROW_MIN_MAGNITUDE,
+                }
+            else:
+                manifest["annual_mean_method"] = "weight native monthly means by the duration of their CF time bounds"
             (staging / "manifest.json").write_bytes(json_bytes(manifest))
             try:
                 staging.rename(target)
             except OSError:
                 if not target.is_dir():
                     raise
-    product = PilotProduct.load(target, scenario, model)
+    product = PilotProduct.load(target, scenario, model, variable)
     with NamedTemporaryFile(mode="wb", dir=data_root, prefix=".active-", delete=False) as pointer:
         pending_pointer = Path(pointer.name)
         pointer.write(json_bytes({"revision": digest}))
     try:
-        pending_pointer.replace(active_path(data_root, scenario, model))
+        pending_pointer.replace(active_path(data_root, scenario, model, variable))
     finally:
         pending_pointer.unlink(missing_ok=True)
     return product.manifest
@@ -167,22 +226,37 @@ class PilotProduct:
     path: Path
     manifest: dict
     grid: NativeGrid
-    kelvin: np.ndarray
+    values: np.ndarray
+    components: tuple[np.ndarray, np.ndarray] | None = None
+
+    @property
+    def kelvin(self):
+        if self.manifest["variable"]["id"] != "tas":
+            raise AttributeError("Kelvin values are available for temperature products.")
+        return self.values
 
     @classmethod
-    def load(cls, path, scenario=DEFAULT_SCENARIO, model=DEFAULT_MODEL):
+    def load(cls, path, scenario=DEFAULT_SCENARIO, model=DEFAULT_MODEL,
+             variable=DEFAULT_VARIABLE):
         manifest = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
         frames = manifest["frames"]
         schema = manifest["schema_version"]
-        legacy = schema == 1 and model == DEFAULT_MODEL
-        expected = MONTHLY_IDS if legacy else ANNUAL_IDS + MONTHLY_IDS
+        wind = variable == "wind"
+        legacy = schema == 1 and model == DEFAULT_MODEL and not wind
+        expected = MONTHLY_IDS if legacy or wind else ANNUAL_IDS + MONTHLY_IDS
         if tuple(item["id"] for item in frames) != expected:
             raise ValueError("Invalid prepared product frame catalogue")
-        if not legacy and [item.get("period") for item in frames] != (
-                ["annual"] * len(ANNUAL_IDS) + ["monthly"] * len(MONTHLY_IDS)):
+        periods = ["monthly"] * len(MONTHLY_IDS)
+        if not wind:
+            periods = ["annual"] * len(ANNUAL_IDS) + periods
+        if not legacy and [item.get("period") for item in frames] != periods:
             raise ValueError("Invalid prepared product time frequencies")
-        required = ["grid.npz", "coastline.geojson", *(f"tas-{frame}.png" for frame in expected)]
-        if (not (legacy or schema == 2) or manifest["id"] != product_id(scenario, model, legacy)
+        required = ["grid.npz", "coastline.geojson", *(frame_filename(frame, variable) for frame in expected)]
+        if wind:
+            required.extend(frame_filename(frame, variable, arrows=True) for frame in expected)
+        if (not (legacy or schema == 2)
+                or manifest["id"] != product_id(scenario, model, legacy, variable=variable)
+                or manifest["variable"]["id"] != variable
                 or manifest["model"]["id"] != model
                 or manifest["scenario"] != {"id": scenario, "label": SCENARIOS[scenario]}
                 or manifest["revision"] != path.name
@@ -193,17 +267,23 @@ class PilotProduct:
                 raise ValueError(f"{file}: prepared asset checksum differs from its manifest")
         with np.load(path / "grid.npz", allow_pickle=False) as arrays:
             grid = NativeGrid(*(arrays[name] for name in ("lat", "lon", "lat_bounds", "lon_bounds")))
-            kelvin = arrays["tas"]
-        if kelvin.shape != (len(frames), grid.lat.size, grid.lon.size):
+            shape = (len(frames), grid.lat.size, grid.lon.size)
+            components = (arrays["uas"], arrays["vas"]) if wind else None
+            if components and any(component.shape != shape for component in components):
+                raise ValueError("Wind component dimensions do not match the prepared grid")
+            values = np.hypot(*components) if components else arrays["tas"]
+        if values.shape != shape:
             raise ValueError("Grid dimensions do not match the prepared product")
-        return cls(path, manifest, grid, kelvin)
+        return cls(path, manifest, grid, values, components)
 
     @classmethod
-    def active(cls, data_root, scenario=DEFAULT_SCENARIO, model=DEFAULT_MODEL):
-        revision = json.loads(active_path(data_root, scenario, model).read_text(encoding="utf-8"))["revision"]
+    def active(cls, data_root, scenario=DEFAULT_SCENARIO, model=DEFAULT_MODEL,
+               variable=DEFAULT_VARIABLE):
+        path = active_path(data_root, scenario, model, variable)
+        revision = json.loads(path.read_text(encoding="utf-8"))["revision"]
         if len(revision) != 64 or any(symbol not in "0123456789abcdef" for symbol in revision):
             raise ValueError("Invalid active product revision")
-        return cls.load(data_root / "builds" / revision, scenario, model)
+        return cls.load(data_root / "builds" / revision, scenario, model, variable)
 
     def matches_support(self, other, period="monthly"):
         def times(manifest):
@@ -215,24 +295,36 @@ class PilotProduct:
         return (bool(own_times) and self.manifest["model"] == other.manifest["model"]
                 and all(self.manifest["variable"][key] == other.manifest["variable"][key] for key in keys)
                 and own_times == times(other.manifest)
-                and all(np.array_equal(getattr(self.grid, axis), getattr(other.grid, axis))
-                        for axis in ("lat", "lon", "lat_bounds", "lon_bounds")))
+                and self.grid.matches(other.grid))
 
     def series(self, latitude, longitude, period="monthly"):
         native_cell = None
-        values = np.full(len(self.kelvin), np.nan)
+        values = np.full(len(self.values), np.nan)
+        components = None
         if self.grid.contains_latitude(latitude):
             row, col = self.grid.index(latitude, longitude)
             center_lon = ((float(self.grid.lon[col]) + 180) % 360) - 180
             native_cell = {"lat": float(self.grid.lat[row]), "lon": center_lon}
-            values = self.kelvin[:, row, col]
+            values = self.values[:, row, col]
+            if self.components is not None:
+                components = tuple(component[:, row, col] for component in self.components)
+        wind = self.manifest["variable"]["id"] == "wind"
+        offset = 0 if wind else 273.15
+        points = []
+        for index, (frame, value) in enumerate(zip(self.manifest["frames"], values, strict=True)):
+            if frame_period(frame) != period:
+                continue
+            valid = np.isfinite(value)
+            point = {"id": frame["id"], "value": round(float(value) - offset, 2) if valid else None}
+            if wind:
+                east, north = (float(component[index]) for component in components) if valid else (None, None)
+                point.update(eastward_mps=round(east, 2) if valid else None,
+                             northward_mps=round(north, 2) if valid else None,
+                             from_deg=direction_from(east, north) if valid else None)
+            points.append(point)
         return {
             "query": {"lat": latitude, "lon": longitude},
             "native_cell": native_cell,
-            "units": "°C",
-            "values": [{
-                "id": frame["id"],
-                "value": round(float(value) - 273.15, 2) if np.isfinite(value) else None,
-            } for frame, value in zip(self.manifest["frames"], values, strict=True)
-                if frame_period(frame) == period],
+            "units": self.manifest["variable"]["units"],
+            "values": points,
         }

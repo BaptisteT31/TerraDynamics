@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { CanvasMap } from "./maps/CanvasMap";
 import { SeriesChart } from "./SeriesChart";
 import { API, DEFAULT_LOCATION } from "./types";
-import type { Catalog, Location, Period, Series } from "./types";
+import type { Catalog, Location, Period, Series, Variable } from "./types";
 import { copy, monthLabel } from "./i18n";
 import type { Language } from "./i18n";
 import "./style.css";
@@ -22,20 +22,30 @@ function App() {
   const [language, setLanguage] = useState<Language>(() => localStorage.getItem("terra-language") === "en" ? "en" : "fr");
   const t = copy[language];
   const [catalog, setCatalog] = useState<Catalog>();
+  const [variable, setVariable] = useState<Variable>("tas");
+  const variables = useMemo(() => [...new Set(catalog?.products.map(item => item.variable.id))], [catalog]);
+  const activeVariable = variables.includes(variable) ? variable : variables[0];
+  const variableProducts = useMemo(() => catalog?.products.filter(item =>
+    item.variable.id === activeVariable) ?? [], [catalog, activeVariable]);
+  const isWind = activeVariable === "wind";
+  const [arrows, setArrows] = useState(true);
   const [model, setModel] = useState("MIROC6");
   const [scenario, setScenario] = useState("ssp245");
-  const modelOptions = useMemo(() => [...new Set(catalog?.products.map(item => item.model.id))], [catalog]);
+  const modelOptions = useMemo(() => [...new Set(variableProducts.map(item => item.model.id))],
+    [variableProducts]);
   const activeModel = modelOptions.includes(model) ? model : modelOptions[0];
-  const modelProducts = useMemo(() => catalog?.products.filter(item => item.model.id === activeModel)
-    ?? [], [catalog, activeModel]);
+  const modelProducts = useMemo(() => variableProducts.filter(item => item.model.id === activeModel),
+    [variableProducts, activeModel]);
   const product = modelProducts.find(item => item.scenario.id === scenario) ?? modelProducts[0];
   const [requestedPeriod, setPeriod] = useState<Period>("annual");
   const periods = [...new Set(product?.frames.map(frame => frame.period ?? "monthly"))];
   const period = periods.includes(requestedPeriod) ? requestedPeriod : periods[0];
   const frames = useMemo(() => product?.frames.filter(item => (item.period ?? "monthly") === period)
     ?? [], [product, period]);
-  const comparable = period && (catalog?.comparisons_by_model?.[activeModel]?.includes(period)
-    ?? (activeModel === "MIROC6" && period === "monthly" && catalog?.comparison_available));
+  const comparable = period && (
+    catalog?.comparisons_by_variable?.[activeVariable]?.[activeModel]?.includes(period)
+    ?? (!isWind && (catalog?.comparisons_by_model?.[activeModel]?.includes(period)
+      ?? (activeModel === "MIROC6" && period === "monthly" && catalog?.comparison_available))));
   const other = comparable ? modelProducts.find(item => item.scenario.id !== product?.scenario.id) : undefined;
   const [error, setError] = useState(false);
   const [time, setTime] = useState("2100");
@@ -43,7 +53,9 @@ function App() {
   const [mode, setMode] = useState<"globe" | "flat">("globe");
   const [outlines, setOutlines] = useState(true);
   const [selected, setSelected] = useState<Location>(DEFAULT_LOCATION);
-  const [pointResult, setSeries] = useState<{ location: Location; model: string; period: Period; series: Record<string, Series> }>();
+  const [pointResult, setSeries] = useState<{
+    location: Location; model: string; variable: Variable; period: Period; series: Record<string, Series>;
+  }>();
   const [seriesError, setSeriesError] = useState(false);
   const [cameraAction, setCameraAction] = useState<CameraAction>({ id: 0, kind: "home" });
   const [mapState, setMapState] = useState<"loading" | "ready" | "error">("loading");
@@ -72,6 +84,7 @@ function App() {
       const id = item.scenario.id;
       const query = new URLSearchParams({
         lat: String(selected.lat), lon: String(selected.lon), scenario: id, model: activeModel, period,
+        variable: activeVariable,
       });
       return [id, await get<Series>("/series?" + query, request.signal)] as const;
     });
@@ -79,11 +92,11 @@ function App() {
       if (request.signal.aborted) return;
       const records = Object.fromEntries(results.flatMap(result =>
         result.status === "fulfilled" ? [result.value] : []));
-      setSeries({ location: selected, model: activeModel, period, series: records });
+      setSeries({ location: selected, model: activeModel, variable: activeVariable, period, series: records });
       setSeriesError(results.some(result => result.status === "rejected"));
     });
     return () => request.abort();
-  }, [activeModel, modelProducts, period, selected]);
+  }, [activeModel, activeVariable, modelProducts, period, selected]);
 
   const count = frames.length;
   const foundIndex = frames.findIndex(item => item.id === time);
@@ -123,6 +136,13 @@ function App() {
     setMapState("loading");
   }
 
+  function selectVariable(id: Variable) {
+    if (id === activeVariable) return;
+    setPlaying(false);
+    setVariable(id);
+    setMapState("loading");
+  }
+
   function selectModel(id: string) {
     if (id === activeModel) return;
     setPlaying(false);
@@ -153,7 +173,8 @@ function App() {
   const pair = (location: Location) => num(location.lat) + "°, " + num(location.lon) + "°";
   const frame = frames[activeIndex];
   const records = pointResult?.location === selected && pointResult.model === activeModel
-    && pointResult.period === period ? pointResult.series : undefined;
+    && pointResult.period === period && pointResult.variable === activeVariable
+    ? pointResult.series : undefined;
   const frameLabel = (id: string, format: "short" | "long" = "long") =>
     id.length === 4 ? id : monthLabel(id, language, format);
   const titlePeriod = period === "annual" ? t.annualSeries : t.monthly;
@@ -163,15 +184,18 @@ function App() {
     period === "monthly" || index % 5 === 0 || index === frames.length - 1);
   const series = product && records?.[product.scenario.id];
   const otherSeries = other && records?.[other.scenario.id];
-  const selectedValue = series?.values.find(item => item.id === frame?.id)?.value;
+  const selectedPoint = series?.values.find(item => item.id === frame?.id);
+  const selectedValue = selectedPoint?.value;
+  const units = product?.variable.units ?? "";
   const otherValue = otherSeries?.values.find(item => item.id === frame?.id)?.value;
   const selectedPilot = selected.lat === DEFAULT_LOCATION.lat && selected.lon === DEFAULT_LOCATION.lon;
   const map = frame && product ? {
     frameUrl: API + "/frames/" + frame.id + ".png?" + new URLSearchParams({
-      scenario: product.scenario.id, model: product.model.id,
+      scenario: product.scenario.id, model: product.model.id, variable: activeVariable,
+      ...(isWind ? { arrows: String(arrows) } : {}),
     }),
     selected, outlines, onSelect: setSelected, onReady: ready,
-    cameraAction, label: t.mapLabel,
+    cameraAction, label: isWind ? t.windMapLabel : t.mapLabel,
   } : null;
 
   function movePoint(event: FormEvent<HTMLFormElement>) {
@@ -200,9 +224,16 @@ function App() {
     </header>
     <main className="workspace">
       <div className="page-heading">
-        <div><h1>{t.title}</h1><p>{period === "annual" ? t.annualIntro : t.intro}</p></div>
+        <div><h1>{isWind ? t.windTitle : t.title}</h1>
+          <p>{isWind ? t.windIntro : period === "annual" ? t.annualIntro : t.intro}</p></div>
         {product && <div className="project-id">
           <span className="project-type">{t.projection}</span>
+          {variables.length > 1 && <div className="switch variable-switch" role="group" aria-label={t.variable}>
+            {variables.map(id => <button type="button" key={id}
+              aria-pressed={id === activeVariable} onClick={() => selectVariable(id)}>
+              {id === "tas" ? t.temperature : t.wind}
+            </button>)}
+          </div>}
           {modelOptions.length > 1 && <label className="model-select">
             <span>{t.model}</span>
             <select value={activeModel} onChange={event => selectModel(event.target.value)}>
@@ -226,8 +257,16 @@ function App() {
               <button type="button" aria-pressed={mode === "globe"} onClick={() => switchMap("globe")}>{t.globe}</button>
               <button type="button" aria-pressed={mode === "flat"} onClick={() => switchMap("flat")}>{t.flat}</button>
             </div>
-            <label className="check"><input type="checkbox" checked={outlines}
-              onChange={event => setOutlines(event.target.checked)} />{t.outline}</label>
+            <div className="overlay-controls">
+              {isWind && <label className="check" title={t.windMethod}>
+                <input type="checkbox" checked={arrows} onChange={event => {
+                  setArrows(event.target.checked);
+                  setMapState("loading");
+                }} />{t.arrows}
+              </label>}
+              <label className="check"><input type="checkbox" checked={outlines}
+                onChange={event => setOutlines(event.target.checked)} />{t.outline}</label>
+            </div>
           </div>
           <div className="map-surface" aria-busy={mapState === "loading"} data-state={mapState}>
             {mode === "globe"
@@ -244,12 +283,13 @@ function App() {
               <button type="button" aria-label={t.zoomOut} title={t.zoomOut} onClick={() => changeCamera("out")}>−</button>
               <button type="button" aria-label={t.reset} title={t.reset} onClick={() => changeCamera("home")}>⌾</button>
             </div>
-            <div className="legend" aria-label={t.legend}>
-              <span>{t.legend}</span>
+            <div className="legend" aria-label={isWind ? t.windLegend : t.legend}>
+              <span>{isWind ? t.windLegend : t.legend}</span>
               <div className="legend-gradient" style={{ background: "linear-gradient(to right, " + product.render.palette.map(
                 ([value, color], _, all) => color + " " + ((value - all[0][0]) * 100 / (all.at(-1)![0] - all[0][0])) + "%"
               ).join(", ") + ")" }} />
-              <div className="legend-ticks"><span>≤−55</span><span>−30</span><span>−5</span><span>20</span><span>≥45</span></div>
+              <div className="legend-ticks">{(isWind ? ["0", "3", "6", "9", "12", "≥15"]
+                : ["≤−55", "−30", "−5", "20", "≥45"]).map(tick => <span key={tick}>{tick}</span>)}</div>
             </div>
             {outlines && <span className="attribution">Natural Earth</span>}
           </div>
@@ -290,14 +330,20 @@ function App() {
             <h2>{selectedPilot ? t.location : pair(selected)}</h2>
             <p className="coords">{selectedPilot ? pair(selected) : t.help}</p>
             <div className="measurement" aria-live="polite">
-              <strong>{num(selectedValue)}</strong><span>°C</span>
+              <strong>{num(selectedValue)}</strong><span>{units}</span>
             </div>
             {other && <div className="comparison-value">
-              <span>{other.scenario.label}</span><strong>{num(otherValue)} °C</strong>
+              <span>{other.scenario.label}</span><strong>{num(otherValue)} {units}</strong>
             </div>}
             {series ? <p className="native">{series.native_cell ? <>{t.native} <strong>{pair(series.native_cell)}</strong></>
               : t.outsideGrid}</p>
               : <p className="native" role="status">{seriesError ? t.seriesFailed : t.loadingSeries}</p>}
+            {isWind && selectedPoint && selectedPoint.value !== null && <dl className="facts wind-components">
+              <div><dt>{t.eastward}</dt><dd>{num(selectedPoint.eastward_mps)} m/s</dd></div>
+              <div><dt>{t.northward}</dt><dd>{num(selectedPoint.northward_mps)} m/s</dd></div>
+              <div><dt title={t.directionHint}>{t.directionFrom}</dt><dd>{selectedPoint.from_deg == null
+                ? "—" : selectedPoint.from_deg + "°"}</dd></div>
+            </dl>}
             <div className="chart-section">
               <div className="chart-heading"><h3>{titlePeriod}</h3><span>{timeRange}</span></div>
               {series && <SeriesChart values={series.values.map(item => item.value)}
@@ -305,7 +351,7 @@ function App() {
                 label={[series, otherSeries].filter((item): item is Series => item !== undefined)
                   .map((item, index) => (index === 0 ? product.scenario.label : other!.scenario.label) + " " +
                     item.values.map(point => frameLabel(point.id, "short") + " " +
-                      num(point.value) + " °C").join(", ")).join(". ")} />}
+                      num(point.value) + " " + units).join(", ")).join(". ")} />}
               {otherSeries && <div className="series-key"><span>{product.scenario.label}</span>
                 <span>{other!.scenario.label}</span></div>}
               <div className="chart-time"><span>{frameLabel(frames[0].id, "short")}</span>
@@ -322,8 +368,9 @@ function App() {
           </section>
 
           <section className="panel context-panel">
-            <div className="global-row"><span>{product.spatial_support
-              && product.spatial_support.coverage_fraction < 0.999999 ? t.globalCovered : t.global}</span><strong>{num(frame.global_mean_c)} <small>°C</small></strong></div>
+            <div className="global-row"><span>{isWind ? t.windMean : product.spatial_support
+              && product.spatial_support.coverage_fraction < 0.999999 ? t.globalCovered : t.global}</span>
+              <strong>{num(isWind ? frame.global_mean_mps : frame.global_mean_c)} <small>{units}</small></strong></div>
             <h2>{t.dataset}</h2>
             <dl className="facts">
               <div><dt>{t.model}</dt><dd>{product.model.id}</dd></div>
@@ -342,10 +389,10 @@ function App() {
                   style: "percent", maximumFractionDigits: 3,
                 }).format(product.spatial_support.coverage_fraction)}</dd></div>}
               </dl>
-              <p>{t.method} {period === "annual" && t.annualMethod}</p>
+              <p>{t.method} {isWind ? t.windMethod : period === "annual" && t.annualMethod}</p>
               <a href={product.sources.cmip6.documentation} target="_blank" rel="noreferrer">{t.literature} ↗</a>
               <a href={API + "/manifest?" + new URLSearchParams({
-                scenario: product.scenario.id, model: product.model.id,
+                scenario: product.scenario.id, model: product.model.id, variable: activeVariable,
               })}>{t.download} ↓</a>
             </details>
           </section>

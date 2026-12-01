@@ -19,7 +19,7 @@ Priority P0 blocks the first release. P1 expands a validated product. P2 is rese
 
 ## Current scope
 
-The [2070–2100 atlas](ATLAS_2070_2100.md) extends the [local alpha](PHASE_1_ALPHA.md) to MIROC6 and MPI-ESM1-2-LR, with annual and monthly temperature on each native grid for two scenarios. Phase 2 still requires historical reference products, wind and additional variables. The [coastal audit](COASTAL_PILOT_LA_PALLICE.md) identifies the conditions that remain on the projection-to-terrain path.
+The [2070–2100 atlas](ATLAS_2070_2100.md) extends the [local alpha](PHASE_1_ALPHA.md) to MIROC6 and MPI-ESM1-2-LR, with annual and monthly temperature on each native grid for two scenarios. The [surface-wind increment](WIND_ATLAS_2100.md) adds monthly MIROC6 winds for both scenarios. Phase 2 still requires historical reference products, more wind coverage and additional variables. The [coastal audit](COASTAL_PILOT_LA_PALLICE.md) identifies the conditions that remain on the projection-to-terrain path.
 
 ## First public demonstration checklist
 

@@ -105,6 +105,40 @@ def smoke(browser, base_url, screenshots, use_globe):
         assert manifest["scenario"]["id"] == "ssp585"
     page.get_by_text("Données et méthode", exact=True).click()
     page.screenshot(path=screenshots / "explorer-flat.png", animations="disabled")
+    wind = page.get_by_role("button", name="Vent", exact=True)
+    if wind.count():
+        with page.expect_response(lambda reply: "variable=wind" in reply.url
+                                  and "arrows=true" in reply.url):
+            wind.click()
+        expect(page.get_by_role("heading", name="Vent de surface")).to_be_visible()
+        expect(page.locator(".measurement")).to_contain_text("m/s")
+        expect(page.locator(".wind-components")).to_contain_text("Provenance du vent")
+        expect(page.get_by_role("button", name="juillet 2100")).to_have_attribute("aria-current", "date")
+        arrow_toggle = page.get_by_role("checkbox", name="Flèches", exact=True)
+        expect(arrow_toggle).to_be_checked()
+        expect(page.locator(".map-message")).to_have_count(0)
+        page.screenshot(path=screenshots / "wind-flat.png", animations="disabled")
+        if use_globe:
+            page.get_by_role("button", name="Globe 3D").click()
+            expect(page.locator('[data-renderer="cesium"] canvas')).to_be_visible(timeout=25_000)
+            expect(page.locator(".map-message")).to_have_count(0)
+            page.screenshot(path=screenshots / "wind-globe.png", animations="disabled")
+            page.get_by_role("button", name="Carte 2D").click()
+            expect(page.locator(".map-message")).to_have_count(0)
+        with page.expect_response(lambda reply: "variable=wind" in reply.url
+                                  and "arrows=false" in reply.url):
+            arrow_toggle.uncheck()
+        expect(page.locator(".map-message")).to_have_count(0)
+        page.get_by_text("Données et méthode", exact=True).click()
+        with page.expect_download() as downloaded:
+            page.get_by_role("link", name="Télécharger le manifeste").click()
+        wind_manifest = json.loads(downloaded.value.path().read_text(encoding="utf-8"))
+        assert wind_manifest["variable"]["id"] == "wind"
+        assert set(wind_manifest["sources"]["cmip6"]["components"]) == {"uas", "vas"}
+        page.get_by_text("Données et méthode", exact=True).click()
+        page.get_by_role("button", name="Température", exact=True).click()
+        expect(page.get_by_role("heading", name="Température de l’air")).to_be_visible()
+        expect(page.locator(".map-message")).to_have_count(0)
     page.get_by_role("button", name="EN", exact=True).click()
     expect(page.get_by_role("heading", name="Air temperature")).to_be_visible()
     page.set_viewport_size({"width": 402, "height": 860})
