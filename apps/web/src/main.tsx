@@ -348,10 +348,10 @@ function App() {
               <div className="chart-heading"><h3>{titlePeriod}</h3><span>{timeRange}</span></div>
               {series && <SeriesChart values={series.values.map(item => item.value)}
                 comparison={otherSeries?.values.map(item => item.value)} active={activeIndex}
-                label={[series, otherSeries].filter((item): item is Series => item !== undefined)
-                  .map((item, index) => (index === 0 ? product.scenario.label : other!.scenario.label) + " " +
-                    item.values.map(point => frameLabel(point.id, "short") + " " +
-                      num(point.value) + " " + units).join(", ")).join(". ")} />}
+                dates={frames.map(item => frameLabel(item.id))}
+                names={otherSeries && other ? [product.scenario.label, other.scenario.label] : [product.scenario.label]}
+                label={[titlePeriod, product.scenario.label, otherSeries && other?.scenario.label].filter(Boolean).join(" · ")}
+                units={units} format={num} onSelect={selectFrame} />}
               {otherSeries && <div className="series-key"><span>{product.scenario.label}</span>
                 <span>{other!.scenario.label}</span></div>}
               <div className="chart-time"><span>{frameLabel(frames[0].id, "short")}</span>

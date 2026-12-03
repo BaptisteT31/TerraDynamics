@@ -89,6 +89,18 @@ def smoke(browser, base_url, screenshots, use_globe):
     assert "product_revision" in csv_text and "2100-07" in csv_text
     chart = page.locator(".series-chart")
     expect(chart).to_be_visible()
+    expect(chart).to_have_attribute("aria-valuenow", "7")
+    selected_date = page.locator(".map-date strong").text_content()
+    assert selected_date is not None
+    selected_readout = page.locator(".series-readout").inner_text()
+    chart.hover(position={"x": 68, "y": 45})
+    expect(page.locator(".series-readout")).not_to_have_text(selected_readout)
+    expect(page.locator(".map-date strong")).to_have_text(selected_date)
+    chart.press("ArrowRight")
+    expect(chart).to_have_attribute("aria-valuenow", "8")
+    expect(page.locator(".map-date strong")).not_to_have_text(selected_date)
+    chart.press("ArrowLeft")
+    expect(page.locator(".map-date strong")).to_have_text(selected_date)
     alternate = page.get_by_role("button", name="SSP5-8.5", exact=True)
     if alternate.count():
         expect(page.locator(".comparison-value strong")).not_to_have_text("— °C")
