@@ -2,6 +2,7 @@
 
 from contextlib import asynccontextmanager
 import csv
+from hashlib import sha256
 from io import StringIO
 import logging
 from pathlib import Path
@@ -16,6 +17,7 @@ from . import __version__
 from .assets import (DEFAULT_MODEL, DEFAULT_SCENARIO, DEFAULT_VARIABLE, PRODUCT_MODELS, SCENARIOS,
                      Model, Period, Scenario, Variable, product_keys)
 from .product import PilotProduct, frame_filename
+from .difference import PALETTES, UNITS, difference_png, difference_series, matched_frames
 
 log = logging.getLogger(__name__)
 
@@ -76,6 +78,11 @@ def create_app(data_root: Path, web_root: Path):
             raise HTTPException(503, detail="PRODUCT_UNAVAILABLE")
         return active
 
+    def difference_pair(model, variable, period):
+        if period not in app.state.comparisons[variable].get(model, []):
+            raise HTTPException(404, detail="MATCHED_SCENARIO_PAIR_UNAVAILABLE")
+        return product(model, "ssp585", variable), product(model, "ssp245", variable)
+
     @app.get("/api/v1/health")
     def health():
         active = next(iter(app.state.products.values()), None)
@@ -90,7 +97,27 @@ def create_app(data_root: Path, web_root: Path):
             "comparison_available": "monthly" in app.state.comparisons[DEFAULT_VARIABLE].get(DEFAULT_MODEL, []),
             "comparisons_by_model": app.state.comparisons[DEFAULT_VARIABLE],
             "comparisons_by_variable": app.state.comparisons,
+            "difference_styles": {variable: {"palette": palette, "units": UNITS[variable]}
+                                  for variable, palette in PALETTES.items()},
         }
+
+    @app.get("/api/v1/difference/series")
+    def scenario_difference_series(lat: Annotated[float, Query(ge=-90, le=90)],
+                                   lon: Annotated[float, Query(ge=-180, le=180)],
+                                   model: Model = DEFAULT_MODEL, period: Period = "monthly",
+                                   variable: Variable = DEFAULT_VARIABLE):
+        higher, lower = difference_pair(model, variable, period)
+        return difference_series(higher, lower, period, lat, lon)
+
+    @app.get("/api/v1/difference/frames/{frame_id}.png")
+    def scenario_difference_frame(frame_id: str, model: Model = DEFAULT_MODEL,
+                                  period: Period = "monthly", variable: Variable = DEFAULT_VARIABLE):
+        higher, lower = difference_pair(model, variable, period)
+        indices = matched_frames(higher, lower, period).get(frame_id)
+        if indices is None:
+            raise HTTPException(404, detail="FRAME_UNAVAILABLE")
+        png = difference_png(higher, lower, period, indices)
+        return Response(png, media_type="image/png", headers={"X-Content-SHA256": sha256(png).hexdigest()})
 
     @app.get("/api/v1/series")
     def series(lat: Annotated[float, Query(ge=-90, le=90)],

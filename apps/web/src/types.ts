@@ -32,6 +32,7 @@ export type Catalog = {
   comparisons_by_model?: Record<string, Period[]>;
   comparisons_by_variable?: Partial<Record<Variable, Record<string, Period[]>>>;
   comparison_available?: boolean;
+  difference_styles?: Record<Variable, { units: string; palette: [number, string][] }>;
 };
 
 export type Series = {

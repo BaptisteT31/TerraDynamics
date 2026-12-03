@@ -1,7 +1,9 @@
 """Numerical, product and local HTTP checks for the pilot."""
 
 import csv
+from hashlib import sha256
 from io import BytesIO, StringIO
+import json
 import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -14,6 +16,7 @@ from PIL import Image
 
 from terradynamics.api import create_app
 from terradynamics.climate import NativeGrid, annual_mean, load_months
+from terradynamics.difference import subtract
 from terradynamics.product import PilotProduct
 from terradynamics.wind import direction_from, projected_arrow
 
@@ -83,6 +86,15 @@ class WindVectorTests(unittest.TestCase):
         self.assertIsNone(projected_arrow(0.01, 0, 10))
 
 
+class DifferenceTests(unittest.TestCase):
+    def test_synthetic_signed_difference_and_intersection_of_masks(self):
+        higher = np.array([3, -1, 0, np.nan, 2, np.inf], dtype=np.float32)
+        lower = np.array([1, 2, 0, 7, np.nan, 1], dtype=np.float32)
+        np.testing.assert_array_equal(subtract(higher, lower), [2, -3, 0, np.nan, np.nan, np.nan])
+        with self.assertRaises(ValueError):
+            subtract(higher, np.array([1]))
+
+
 class ContractTests(unittest.TestCase):
     def test_reports_missing_product_and_checks_coordinates(self):
         with TemporaryDirectory() as root:
@@ -143,6 +155,27 @@ class PilotTests(unittest.TestCase):
                                 client.get("/api/v1/frames/2100-07.png?scenario=ssp585").content)
             manifest = client.get("/api/v1/manifest?scenario=ssp585").json()
             self.assertEqual(manifest["scenario"]["id"], "ssp585")
+            for period, frame_id in (("monthly", "2100-07"), ("annual", "2090")):
+                delta = client.get("/api/v1/difference/series", params={**params, "period": period}).json()
+                self.assertEqual(delta["units"], "K")
+                self.assertEqual(delta["native_cell"], a["native_cell"])
+                self.assertEqual([item["revision"] for item in delta["provenance"]["parents"]],
+                                 [second.manifest["revision"], first.manifest["revision"]])
+                row, col = first.grid.index(params["lat"], params["lon"])
+                for actual in delta["values"]:
+                    lo = next(i for i, frame in enumerate(first.manifest["frames"]) if frame["id"] == actual["id"])
+                    hi = next(i for i, frame in enumerate(second.manifest["frames"]) if frame["id"] == actual["id"])
+                    expected = float(second.kelvin[hi, row, col]) - float(first.kelvin[lo, row, col])
+                    self.assertEqual(actual["value"], round(expected, 2))
+                response = client.get(f"/api/v1/difference/frames/{frame_id}.png", params={"period": period})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.headers["X-Content-SHA256"], sha256(response.content).hexdigest())
+                with Image.open(BytesIO(response.content)) as image:
+                    self.assertEqual(image.mode, "RGBA")
+                    self.assertEqual(json.loads(image.info["TerraDynamics"])["frame"]["id"], frame_id)
+            self.assertEqual(client.get("/api/v1/difference/frames/2090.png?period=monthly").status_code, 404)
+            unavailable = client.get("/api/v1/difference/series?lat=0&lon=0&variable=wind&period=annual")
+            self.assertEqual(unavailable.json()["detail"], "MATCHED_SCENARIO_PAIR_UNAVAILABLE")
 
     @unittest.skipUnless(Path("local-data/active-mpi-esm1-2-lr-ssp245.json").is_file(),
                          "prepare both models first")
@@ -204,6 +237,11 @@ class PilotTests(unittest.TestCase):
             self.assertEqual(point["values"][0]["value"], round(math.hypot(eastward, northward), 2))
             self.assertEqual(point["values"][0]["eastward_mps"], round(eastward, 2))
             self.assertEqual(point["values"][0]["northward_mps"], round(northward, 2))
+            delta = client.get("/api/v1/difference/series?lat=46.16&lon=-1.22&variable=wind").json()
+            higher = math.hypot(*(float(field[0, row, col]) for field in second.components))
+            self.assertEqual(delta["units"], "m/s")
+            self.assertEqual(delta["values"][0]["value"], round(higher - math.hypot(eastward, northward), 2))
+            self.assertEqual(delta["provenance"]["statistic"], "difference of magnitudes of monthly mean wind vectors")
             export = client.get("/api/v1/series?lat=46.16&lon=-1.22&variable=wind&format=csv")
             self.assertEqual(export.status_code, 200)
             self.assertIn("attachment", export.headers["content-disposition"])

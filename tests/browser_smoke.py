@@ -103,6 +103,26 @@ def smoke(browser, base_url, screenshots, use_globe):
     expect(page.locator(".map-date strong")).to_have_text(selected_date)
     alternate = page.get_by_role("button", name="SSP5-8.5", exact=True)
     if alternate.count():
+        with page.expect_response(lambda reply: "/difference/frames/2100-07.png" in reply.url):
+            page.get_by_role("button", name="Écart", exact=True).click()
+        expect(page.locator(".map-message")).to_have_count(0)
+        expect(page.locator(".legend")).to_contain_text("SSP5‑8.5 − SSP2‑4.5 (K)")
+        expect(page.locator(".measurement strong")).not_to_have_text("—")
+        with page.expect_download() as downloaded_delta:
+            page.get_by_role("link", name=re.compile(r"Exporter la série d’écarts")).click()
+        delta = json.loads(downloaded_delta.value.path().read_text(encoding="utf-8"))
+        assert delta["units"] == "K" and len(delta["values"]) == 12
+        assert delta["provenance"]["operation"] == "ssp585 minus ssp245"
+        page.screenshot(path=screenshots / "difference-flat.png", animations="disabled")
+        if use_globe:
+            page.get_by_role("button", name="Globe 3D").click()
+            expect(page.locator('[data-renderer="cesium"] canvas')).to_be_visible(timeout=25_000)
+            expect(page.locator(".map-message")).to_have_count(0)
+            page.screenshot(path=screenshots / "difference-globe.png", animations="disabled")
+            page.get_by_role("button", name="Carte 2D").click()
+            expect(page.locator(".map-message")).to_have_count(0)
+        page.get_by_role("button", name="Valeurs", exact=True).click()
+        expect(page.locator(".map-message")).to_have_count(0)
         expect(page.locator(".comparison-value strong")).not_to_have_text("— °C")
         current_value = page.locator(".measurement strong").inner_text()
         with page.expect_response(lambda reply: "/frames/2100-07.png?scenario=ssp585" in reply.url):

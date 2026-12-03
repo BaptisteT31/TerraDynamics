@@ -2,6 +2,8 @@
 
 A registry entry is scoped to an adapter, a version, a product and a validation level.
 
+The [scenario difference layer](SCENARIO_DIFFERENCES.md) is a derived CMIP6 product. Numerical checks cover signed subtraction and missing cells on synthetic inputs, with arithmetic cross-checks on prepared MIROC6 temperature and wind. External reference comparison and use-case validation are pending. See the [experiment record](../experiments/SCENARIO_DIFFERENCES.md).
+
 | Candidate | Inputs → outputs and support | Limits and evidence | Local status |
 |---|---|---|---|
 | CMIP6 ESM outputs | Published experiment and member → field at declared grid/time/units | Coverage varies by experiment, source and variable. Free-running projections are conditional. The [2070–2100 atlas](ATLAS_2070_2100.md) covers two models and two scenarios on their published grids. The [wind atlas](WIND_ATLAS_2100.md) adds two MIROC6 monthly wind products. | Six products tested locally |

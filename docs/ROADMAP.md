@@ -23,6 +23,8 @@ The [2070–2100 atlas](ATLAS_2070_2100.md) extends the [local alpha](PHASE_1_AL
 
 ## First public demonstration checklist
 
+The [scenario difference layer](SCENARIO_DIFFERENCES.md) extends the atlas comparison tools on the existing matched pairs.
+
 1. Opens a local globe, with an essential 2D path.
 2. Selects at least two overlapping SSP experiments.
 3. Shows real temperature fields with correct units and metadata.

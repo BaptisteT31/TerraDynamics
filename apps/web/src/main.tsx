@@ -47,12 +47,19 @@ function App() {
     ?? (!isWind && (catalog?.comparisons_by_model?.[activeModel]?.includes(period)
       ?? (activeModel === "MIROC6" && period === "monthly" && catalog?.comparison_available))));
   const other = comparable ? modelProducts.find(item => item.scenario.id !== product?.scenario.id) : undefined;
+  const [showDifference, setShowDifference] = useState(false);
+  const differenceStyle = other && catalog?.difference_styles?.[activeVariable];
+  const difference = showDifference ? differenceStyle : undefined;
+  const differenceQuery = new URLSearchParams({ model: activeModel, variable: activeVariable, period }).toString();
   const [error, setError] = useState(false);
   const [time, setTime] = useState("2100");
   const [playing, setPlaying] = useState(false);
   const [mode, setMode] = useState<"globe" | "flat">("globe");
   const [outlines, setOutlines] = useState(true);
   const [selected, setSelected] = useState<Location>(DEFAULT_LOCATION);
+  const differenceSeriesPath = difference ? "/difference/series?" + differenceQuery + "&" +
+    new URLSearchParams({ lat: String(selected.lat), lon: String(selected.lon) }) : undefined;
+  const [differenceResult, setDifferenceResult] = useState<{ path: string; series?: Series }>();
   const [pointResult, setSeries] = useState<{
     location: Location; model: string; variable: Variable; period: Period; series: Record<string, Series>;
   }>();
@@ -60,6 +67,17 @@ function App() {
   const [cameraAction, setCameraAction] = useState<CameraAction>({ id: 0, kind: "home" });
   const [mapState, setMapState] = useState<"loading" | "ready" | "error">("loading");
   const [autoFallback, setAutoFallback] = useState(false);
+
+  useEffect(() => {
+    if (!differenceSeriesPath) return;
+    const request = new AbortController();
+    get<Series>(differenceSeriesPath, request.signal)
+      .then(series => setDifferenceResult({ path: differenceSeriesPath, series }))
+      .catch(() => {
+        if (!request.signal.aborted) setDifferenceResult({ path: differenceSeriesPath });
+      });
+    return () => request.abort();
+  }, [differenceSeriesPath]);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -153,7 +171,7 @@ function App() {
   function selectScenario(id: string) {
     if (id === product?.scenario.id) return;
     setPlaying(false);
-    setMapState("loading");
+    if (!difference) setMapState("loading");
     setScenario(id);
   }
 
@@ -182,20 +200,28 @@ function App() {
     ? frames[0].id + "–" + frames.at(-1)!.id : "2100";
   const ticks = frames.map((item, index) => ({ item, index })).filter(({ index }) =>
     period === "monthly" || index % 5 === 0 || index === frames.length - 1);
-  const series = product && records?.[product.scenario.id];
-  const otherSeries = other && records?.[other.scenario.id];
+  const activeDifferenceResult = differenceResult?.path === differenceSeriesPath ? differenceResult : undefined;
+  const series = difference ? activeDifferenceResult?.series : product && records?.[product.scenario.id];
+  const otherSeries = !difference && other ? records?.[other.scenario.id] : undefined;
   const selectedPoint = series?.values.find(item => item.id === frame?.id);
   const selectedValue = selectedPoint?.value;
-  const units = product?.variable.units ?? "";
+  const units = difference?.units ?? product?.variable.units ?? "";
   const otherValue = otherSeries?.values.find(item => item.id === frame?.id)?.value;
   const selectedPilot = selected.lat === DEFAULT_LOCATION.lat && selected.lon === DEFAULT_LOCATION.lon;
+  const palette = difference?.palette ?? product?.render.palette ?? [];
+  const legend = difference ? t.differenceOrder + " (" + units + ")" : isWind ? t.windLegend : t.legend;
+  const legendTicks = difference ? palette.map(([value], index) => {
+    const bound = index === 0 ? "≤" : index === palette.length - 1 ? "≥" : "";
+    return bound + (value > 0 ? "+" : "") + value;
+  }) : isWind ? ["0", "3", "6", "9", "12", "≥15"] : ["≤−55", "−30", "−5", "20", "≥45"];
   const map = frame && product ? {
-    frameUrl: API + "/frames/" + frame.id + ".png?" + new URLSearchParams({
+    frameUrl: difference ? API + "/difference/frames/" + frame.id + ".png?" + differenceQuery
+      : API + "/frames/" + frame.id + ".png?" + new URLSearchParams({
       scenario: product.scenario.id, model: product.model.id, variable: activeVariable,
       ...(isWind ? { arrows: String(arrows) } : {}),
     }),
     selected, outlines, onSelect: setSelected, onReady: ready,
-    cameraAction, label: isWind ? t.windMapLabel : t.mapLabel,
+    cameraAction, label: difference ? legend : isWind ? t.windMapLabel : t.mapLabel,
   } : null;
 
   function movePoint(event: FormEvent<HTMLFormElement>) {
@@ -258,7 +284,16 @@ function App() {
               <button type="button" aria-pressed={mode === "flat"} onClick={() => switchMap("flat")}>{t.flat}</button>
             </div>
             <div className="overlay-controls">
-              {isWind && <label className="check" title={t.windMethod}>
+              {differenceStyle && <div className="switch" role="group" aria-label={t.fieldView}>
+                {[false, true].map(value => <button key={String(value)} type="button"
+                  aria-pressed={value === showDifference} onClick={() => {
+                    if (value === showDifference) return;
+                    setShowDifference(value);
+                    setPlaying(false);
+                    setMapState("loading");
+                  }}>{value ? t.differenceField : t.absoluteField}</button>)}
+              </div>}
+              {isWind && !difference && <label className="check" title={t.windMethod}>
                 <input type="checkbox" checked={arrows} onChange={event => {
                   setArrows(event.target.checked);
                   setMapState("loading");
@@ -283,13 +318,12 @@ function App() {
               <button type="button" aria-label={t.zoomOut} title={t.zoomOut} onClick={() => changeCamera("out")}>−</button>
               <button type="button" aria-label={t.reset} title={t.reset} onClick={() => changeCamera("home")}>⌾</button>
             </div>
-            <div className="legend" aria-label={isWind ? t.windLegend : t.legend}>
-              <span>{isWind ? t.windLegend : t.legend}</span>
-              <div className="legend-gradient" style={{ background: "linear-gradient(to right, " + product.render.palette.map(
+            <div className="legend" aria-label={legend}>
+              <span>{legend}</span>
+              <div className="legend-gradient" style={{ background: "linear-gradient(to right, " + palette.map(
                 ([value, color], _, all) => color + " " + ((value - all[0][0]) * 100 / (all.at(-1)![0] - all[0][0])) + "%"
               ).join(", ") + ")" }} />
-              <div className="legend-ticks">{(isWind ? ["0", "3", "6", "9", "12", "≥15"]
-                : ["≤−55", "−30", "−5", "20", "≥45"]).map(tick => <span key={tick}>{tick}</span>)}</div>
+              <div className="legend-ticks">{legendTicks.map(tick => <span key={tick}>{tick}</span>)}</div>
             </div>
             {outlines && <span className="attribution">Natural Earth</span>}
           </div>
@@ -329,16 +363,18 @@ function App() {
             <p className="eyebrow"><span className="target-icon" aria-hidden="true">⌖</span> {t.selected}</p>
             <h2>{selectedPilot ? t.location : pair(selected)}</h2>
             <p className="coords">{selectedPilot ? pair(selected) : t.help}</p>
+            {difference && <p className="native">{t.differenceOrder}</p>}
             <div className="measurement" aria-live="polite">
               <strong>{num(selectedValue)}</strong><span>{units}</span>
             </div>
-            {other && <div className="comparison-value">
+            {!difference && other && <div className="comparison-value">
               <span>{other.scenario.label}</span><strong>{num(otherValue)} {units}</strong>
             </div>}
             {series ? <p className="native">{series.native_cell ? <>{t.native} <strong>{pair(series.native_cell)}</strong></>
               : t.outsideGrid}</p>
-              : <p className="native" role="status">{seriesError ? t.seriesFailed : t.loadingSeries}</p>}
-            {isWind && selectedPoint && selectedPoint.value !== null && <dl className="facts wind-components">
+              : <p className="native" role="status">{(difference ? activeDifferenceResult : seriesError)
+                ? t.seriesFailed : t.loadingSeries}</p>}
+            {isWind && !difference && selectedPoint && selectedPoint.value !== null && <dl className="facts wind-components">
               <div><dt>{t.eastward}</dt><dd>{num(selectedPoint.eastward_mps)} m/s</dd></div>
               <div><dt>{t.northward}</dt><dd>{num(selectedPoint.northward_mps)} m/s</dd></div>
               <div><dt title={t.directionHint}>{t.directionFrom}</dt><dd>{selectedPoint.from_deg == null
@@ -349,15 +385,20 @@ function App() {
               {series && <SeriesChart values={series.values.map(item => item.value)}
                 comparison={otherSeries?.values.map(item => item.value)} active={activeIndex}
                 dates={frames.map(item => frameLabel(item.id))}
-                names={otherSeries && other ? [product.scenario.label, other.scenario.label] : [product.scenario.label]}
-                label={[titlePeriod, product.scenario.label, otherSeries && other?.scenario.label].filter(Boolean).join(" · ")}
+                names={difference ? [t.differenceOrder] : otherSeries && other
+                  ? [product.scenario.label, other.scenario.label] : [product.scenario.label]}
+                label={[titlePeriod, difference ? t.differenceOrder : product.scenario.label,
+                  otherSeries && other?.scenario.label].filter(Boolean).join(" · ")}
                 units={units} format={num} onSelect={selectFrame} />}
               {otherSeries && <div className="series-key"><span>{product.scenario.label}</span>
                 <span>{other!.scenario.label}</span></div>}
               <div className="chart-time"><span>{frameLabel(frames[0].id, "short")}</span>
                 <span>{frameLabel(frames.at(-1)!.id, "short")}</span></div>
             </div>
-            {series && <div className="series-downloads" role="group" aria-label={t.downloadSeries}>
+            {series && differenceSeriesPath && <div className="series-downloads">
+              <a href={API + differenceSeriesPath} download="terradynamics-scenario-difference.json">{t.differenceDownload}</a>
+            </div>}
+            {series && !difference && <div className="series-downloads" role="group" aria-label={t.downloadSeries}>
               {[product, ...(other && otherSeries ? [other] : [])].map(item =>
                 <a key={item.id} href={API + "/series?" + new URLSearchParams({
                   lat: String(selected.lat), lon: String(selected.lon), model: item.model.id,
@@ -375,16 +416,17 @@ function App() {
           </section>
 
           <section className="panel context-panel">
-            <div className="global-row"><span>{isWind ? t.windMean : product.spatial_support
+            {difference ? <p className="native">{t.differenceNote} {isWind && t.windDifferenceNote}</p>
+              : <div className="global-row"><span>{isWind ? t.windMean : product.spatial_support
               && product.spatial_support.coverage_fraction < 0.999999 ? t.globalCovered : t.global}</span>
-              <strong>{num(isWind ? frame.global_mean_mps : frame.global_mean_c)} <small>{units}</small></strong></div>
+              <strong>{num(isWind ? frame.global_mean_mps : frame.global_mean_c)} <small>{units}</small></strong></div>}
             <h2>{t.dataset}</h2>
             <dl className="facts">
               <div><dt>{t.model}</dt><dd>{product.model.id}</dd></div>
               <div><dt>{t.grid}</dt><dd>{product.model.shape.join(" × ")}</dd></div>
               <div><dt>{t.nominal}</dt><dd>{product.model.nominal_resolution}</dd></div>
             </dl>
-            <details className="source-details">
+            {!difference && <details className="source-details">
               <summary>{t.source}</summary>
               <dl className="facts">
                 <div><dt>{t.member}</dt><dd>{product.model.member}</dd></div>
@@ -401,7 +443,7 @@ function App() {
               <a href={API + "/manifest?" + new URLSearchParams({
                 scenario: product.scenario.id, model: product.model.id, variable: activeVariable,
               })}>{t.download} ↓</a>
-            </details>
+            </details>}
           </section>
         </aside>
       </div>}
