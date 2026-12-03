@@ -357,6 +357,13 @@ function App() {
               <div className="chart-time"><span>{frameLabel(frames[0].id, "short")}</span>
                 <span>{frameLabel(frames.at(-1)!.id, "short")}</span></div>
             </div>
+            {series && <div className="series-downloads" role="group" aria-label={t.downloadSeries}>
+              {[product, ...(other && otherSeries ? [other] : [])].map(item =>
+                <a key={item.id} href={API + "/series?" + new URLSearchParams({
+                  lat: String(selected.lat), lon: String(selected.lon), model: item.model.id,
+                  scenario: item.scenario.id, variable: item.variable.id, period, format: "csv",
+                })}>{t.downloadSeries} · {item.scenario.label}</a>)}
+            </div>}
             <details className="coordinates">
               <summary>{t.enterCoordinates}</summary>
               <form key={pair(selected)} onSubmit={movePoint}>

@@ -1,4 +1,5 @@
 const fr = {
+  downloadSeries: "Exporter la série (CSV)",
   variable: "Variable climatique", temperature: "Température", wind: "Vent",
   windTitle: "Vent de surface", windIntro: "Composantes moyennes mensuelles à 10 m du sol",
   windLegend: "Norme du vent moyen (m/s)", windMapLabel: "Vent de surface. Cliquez pour interroger une maille.",
@@ -32,6 +33,7 @@ const fr = {
 };
 
 const en: typeof fr = {
+  downloadSeries: "Export series (CSV)",
   variable: "Climate variable", temperature: "Temperature", wind: "Wind",
   windTitle: "Near-surface wind", windIntro: "Monthly mean components 10 m above the surface",
   windLegend: "Mean-wind magnitude (m/s)", windMapLabel: "Near-surface wind. Click to inspect a grid cell.",

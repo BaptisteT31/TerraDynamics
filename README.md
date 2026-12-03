@@ -25,6 +25,10 @@ Open [the local explorer](http://127.0.0.1:8765/). The asset command checks pinn
 
 For an offline point query, use `terra point 46.16 -1.22 --model MPI-ESM1-2-LR --scenario ssp585 --period annual` in the environment. Limit acquisition or preparation with `--model MIROC6` or `--model MPI-ESM1-2-LR`, `--scenario ssp245` or `--scenario ssp585`, and `--variable tas` or `--variable wind`. Existing monthly MIROC6 products remain readable. The server loads a snapshot of the active revisions at startup. Restart it after rebuilding a revision.
 
+## Point series exports
+
+The point inspector downloads a CSV per displayed scenario. The export includes every interval of the selected frequency, requested and native-cell coordinates, units, model, grid, calendar and product revision. Wind exports include both signed components and origin direction. Empty cells represent missing values. Files use comma delimiters, decimal points and UTF-8 with a byte order mark. The local API also supports `format=csv` on `/api/v1/series`.
+
 ## Project references
 
 - [2070–2100 atlas and validation](docs/ATLAS_2070_2100.md)

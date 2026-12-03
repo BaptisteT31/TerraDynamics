@@ -151,6 +151,7 @@ p, h1, h2, h3 { margin: 0; }
 .chart-heading span, .chart-time { color: #9aacc1; font-size: 10px; }
 .series-chart { width: 100%; height: 70px; display: block; margin-top: 4px; }
 .chart-time { text-transform: capitalize; padding: 0 5px; }
+.series-downloads { display: grid; gap: 5px; margin-top: 10px; font-size: 11px; }
 .coordinates { margin-top: 12px; }
 details summary { color: #afc8d8; cursor: pointer; font-size: 12px; font-weight: 560; }
 .coordinates form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; font-size: 11px; color: #b3c3d3; }

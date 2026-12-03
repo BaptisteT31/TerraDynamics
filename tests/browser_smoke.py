@@ -82,6 +82,11 @@ def smoke(browser, base_url, screenshots, use_globe):
     expect(page.locator(".map-message")).to_have_count(0)
     expect(page.locator(".measurement strong")).not_to_have_text(previous)
     switch = round(1000 * (perf_counter() - start), 1)
+    csv_link = page.get_by_role("link", name=re.compile(r"Exporter la série.*SSP2-4\.5"))
+    with page.expect_download() as downloaded:
+        csv_link.click()
+    csv_text = downloaded.value.path().read_text(encoding="utf-8-sig")
+    assert "product_revision" in csv_text and "2100-07" in csv_text
     chart = page.locator(".series-chart")
     expect(chart).to_be_visible()
     alternate = page.get_by_role("button", name="SSP5-8.5", exact=True)

@@ -1,12 +1,14 @@
 """Read-only local HTTP API and static explorer bundle."""
 
 from contextlib import asynccontextmanager
+import csv
+from io import StringIO
 import logging
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -16,6 +18,31 @@ from .assets import (DEFAULT_MODEL, DEFAULT_SCENARIO, DEFAULT_VARIABLE, PRODUCT_
 from .product import PilotProduct, frame_filename
 
 log = logging.getLogger(__name__)
+
+
+def point_csv(result, manifest, period):
+    stream = StringIO(newline="")
+    writer = csv.writer(stream)
+    frames = {frame["id"]: frame for frame in manifest["frames"]}
+    query = result["query"]
+    cell = result["native_cell"] or {}
+    variable = manifest["variable"]
+    wind_columns = ("eastward_mps", "northward_mps", "from_deg") if variable["id"] == "wind" else ()
+    writer.writerow(("frame", "start", "end_exclusive", "calendar", "period",
+                     "value", "unit", *wind_columns, "query_lat", "query_lon",
+                     "cell_lat", "cell_lon", "model", "member", "grid", "scenario",
+                     "variable", "height_m", "source_version", "source_licence", "product_revision"))
+    for point in result["values"]:
+        frame = frames[point["id"]]
+        writer.writerow((point["id"], frame["start"], frame["end"], variable["calendar"],
+                         period, point["value"], result["units"],
+                         *(point[key] for key in wind_columns), query["lat"], query["lon"],
+                         cell.get("lat"), cell.get("lon"), manifest["model"]["id"],
+                         manifest["model"]["member"], manifest["model"]["grid_label"],
+                         manifest["scenario"]["id"], variable["id"], variable["height_m"],
+                         manifest["sources"]["cmip6"]["version"],
+                         manifest["sources"]["cmip6"]["licence"], manifest["revision"]))
+    return stream.getvalue().encode("utf-8-sig")
 
 
 def create_app(data_root: Path, web_root: Path):
@@ -69,10 +96,16 @@ def create_app(data_root: Path, web_root: Path):
     def series(lat: Annotated[float, Query(ge=-90, le=90)],
                lon: Annotated[float, Query(ge=-180, le=180)],
                scenario: Scenario = DEFAULT_SCENARIO, model: Model = DEFAULT_MODEL,
-               period: Period = "monthly", variable: Variable = DEFAULT_VARIABLE):
-        result = product(model, scenario, variable).series(lat, lon, period)
+               period: Period = "monthly", variable: Variable = DEFAULT_VARIABLE,
+               format: Literal["json", "csv"] = "json"):
+        current = product(model, scenario, variable)
+        result = current.series(lat, lon, period)
         if not result["values"]:
             raise HTTPException(404, detail="PERIOD_UNAVAILABLE")
+        if format == "csv":
+            filename = f"terradynamics-{model.lower()}-{scenario}-{variable}-{period}.csv"
+            return Response(point_csv(result, current.manifest, period), media_type="text/csv",
+                            headers={"Content-Disposition": f'attachment; filename="{filename}"'})
         return result
 
     @app.get("/api/v1/frames/{month}.png")

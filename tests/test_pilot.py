@@ -1,6 +1,7 @@
 """Numerical, product and local HTTP checks for the pilot."""
 
-from io import BytesIO
+import csv
+from io import BytesIO, StringIO
 import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -173,6 +174,12 @@ class PilotTests(unittest.TestCase):
             }).json()
             self.assertIsNone(pole["native_cell"])
             self.assertTrue(all(value["value"] is None for value in pole["values"]))
+            export = client.get("/api/v1/series?lat=90&lon=0&model=MPI-ESM1-2-LR&period=annual&format=csv")
+            rows = list(csv.DictReader(StringIO(export.content.decode("utf-8-sig"))))
+            self.assertEqual(len(rows), 31)
+            self.assertEqual(rows[0]["end_exclusive"], "2071-01-01T00:00:00")
+            self.assertEqual(rows[0]["value"], "")
+            self.assertEqual(rows[0]["cell_lat"], "")
             self.assertEqual(client.get("/api/v1/frames/2069.png?model=MPI-ESM1-2-LR").status_code, 404)
 
 
@@ -197,6 +204,15 @@ class PilotTests(unittest.TestCase):
             self.assertEqual(point["values"][0]["value"], round(math.hypot(eastward, northward), 2))
             self.assertEqual(point["values"][0]["eastward_mps"], round(eastward, 2))
             self.assertEqual(point["values"][0]["northward_mps"], round(northward, 2))
+            export = client.get("/api/v1/series?lat=46.16&lon=-1.22&variable=wind&format=csv")
+            self.assertEqual(export.status_code, 200)
+            self.assertIn("attachment", export.headers["content-disposition"])
+            rows = list(csv.DictReader(StringIO(export.content.decode("utf-8-sig"))))
+            self.assertEqual(len(rows), 12)
+            self.assertEqual(rows[0]["unit"], "m/s")
+            self.assertEqual(rows[0]["product_revision"], first.manifest["revision"])
+            for key in ("value", "eastward_mps", "northward_mps", "from_deg"):
+                self.assertEqual(float(rows[0][key]), point["values"][0][key])
             magnitude = client.get("/api/v1/frames/2100-01.png?variable=wind")
             arrows = client.get("/api/v1/frames/2100-01.png?variable=wind&arrows=true")
             self.assertEqual(magnitude.status_code, 200)
