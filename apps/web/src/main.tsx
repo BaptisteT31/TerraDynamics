@@ -2,6 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react
 import type { FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { CanvasMap } from "./maps/CanvasMap";
+import { views } from "./maps/views";
+import type { MapView, Region } from "./maps/views";
 import { SeriesChart } from "./SeriesChart";
 import { API, DEFAULT_LOCATION } from "./types";
 import type { Catalog, Location, Period, Series, Variable } from "./types";
@@ -54,7 +56,8 @@ function App() {
   const [error, setError] = useState(false);
   const [time, setTime] = useState("2100");
   const [playing, setPlaying] = useState(false);
-  const [mode, setMode] = useState<"globe" | "flat">("globe");
+  const [mode, setMode] = useState<MapView>("globe");
+  const [region, setRegion] = useState<Region>("world");
   const [outlines, setOutlines] = useState(true);
   const [selected, setSelected] = useState<Location>(DEFAULT_LOCATION);
   const differenceSeriesPath = difference ? "/difference/series?" + differenceQuery + "&" +
@@ -175,11 +178,11 @@ function App() {
     setScenario(id);
   }
 
-  function switchMap(value: "globe" | "flat") {
+  function switchMap(value: MapView) {
     if (value === mode) return;
     setAutoFallback(false);
     setMode(value);
-    setMapState("loading");
+    if (mode === "flat" || value === "flat") setMapState("loading");
   }
 
   function changeCamera(kind: CameraAction["kind"]) {
@@ -221,7 +224,7 @@ function App() {
       ...(isWind ? { arrows: String(arrows) } : {}),
     }),
     selected, outlines, onSelect: setSelected, onReady: ready,
-    cameraAction, label: difference ? legend : isWind ? t.windMapLabel : t.mapLabel,
+    cameraAction, region, label: difference ? legend : isWind ? t.windMapLabel : t.mapLabel,
   } : null;
 
   function movePoint(event: FormEvent<HTMLFormElement>) {
@@ -279,9 +282,18 @@ function App() {
       {product && frame && map && <div className="workspace-grid">
         <section className="map-card" aria-label={t.explorer}>
           <div className="map-header">
-            <div className="switch view-switch">
-              <button type="button" aria-pressed={mode === "globe"} onClick={() => switchMap("globe")}>{t.globe}</button>
-              <button type="button" aria-pressed={mode === "flat"} onClick={() => switchMap("flat")}>{t.flat}</button>
+            <div className="map-navigation">
+              <div className="switch view-switch" role="group" aria-label={t.mapViews}>
+                {(["globe", "flat", "oblique"] as const).map(value =>
+                  <button type="button" key={value} aria-pressed={mode === value}
+                    onClick={() => switchMap(value)}>{t[value]}</button>)}
+              </div>
+              <label className="region-select">
+                <span>{t.mapRegion}</span>
+                <select value={region} onChange={event => setRegion(event.target.value as Region)}>
+                  {(Object.keys(views) as Region[]).map(id => <option key={id} value={id}>{t.regions[id]}</option>)}
+                </select>
+              </label>
             </div>
             <div className="overlay-controls">
               {differenceStyle && <div className="switch" role="group" aria-label={t.fieldView}>
@@ -303,9 +315,10 @@ function App() {
                 onChange={event => setOutlines(event.target.checked)} />{t.outline}</label>
             </div>
           </div>
-          <div className="map-surface" aria-busy={mapState === "loading"} data-state={mapState}>
-            {mode === "globe"
-              ? <Suspense fallback={null}><Globe {...map} onFailure={globeFailure} /></Suspense>
+          <div className="map-surface" aria-busy={mapState === "loading"} data-state={mapState}
+            data-view={mode} data-region={region}>
+            {mode !== "flat"
+              ? <Suspense fallback={null}><Globe {...map} oblique={mode === "oblique"} onFailure={globeFailure} /></Suspense>
               : <CanvasMap {...map} onFailure={flatFailure} />}
             <div className="map-date"><strong>{frameLabel(frame.id)}</strong>
               <span>{period === "annual" ? t.annualMean : frame.id.slice(0, 4)}</span></div>
@@ -325,7 +338,7 @@ function App() {
               ).join(", ") + ")" }} />
               <div className="legend-ticks">{legendTicks.map(tick => <span key={tick}>{tick}</span>)}</div>
             </div>
-            {outlines && <span className="attribution">Natural Earth</span>}
+            {outlines && <span className="attribution">Natural Earth · 1:50M</span>}
           </div>
           <div className="timeline">
             <button type="button" className="play" aria-label={playing ? t.pause : t.play}

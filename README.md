@@ -23,6 +23,8 @@ After setup on Windows, double-click [Lancer-TerraDynamics.bat](Lancer-TerraDyna
 
 Open [the local explorer](http://127.0.0.1:8765/). The asset command checks pinned sizes and hashes and reads existing files from `.scratch/` when available. Fresh acquisition transfers around 186.1 MB for the six prepared temperature and wind products, in addition to the package installations. Once prepared, the explorer runs from local files, including its 3D base assets and coastlines.
 
+The map toolbar switches between the 3D globe, the 2D reference map and the oblique perspective. Choose a regional framing with the region selector, and drag a zoomed 2D map to pan. All three views use the same local [Natural Earth 1:50m display coastline](experiments/ATLAS_VIEWS.md).
+
 For an offline point query, use `terra point 46.16 -1.22 --model MPI-ESM1-2-LR --scenario ssp585 --period annual` in the environment. Limit acquisition or preparation with `--model MIROC6` or `--model MPI-ESM1-2-LR`, `--scenario ssp245` or `--scenario ssp585`, and `--variable tas` or `--variable wind`. Existing monthly MIROC6 products remain readable. The server loads a snapshot of the active revisions at startup. Restart it after rebuilding a revision.
 
 ## Point series exports

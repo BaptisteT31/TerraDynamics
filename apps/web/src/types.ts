@@ -1,3 +1,5 @@
+import type { Region } from "./maps/views";
+
 export type Location = { lat: number; lon: number };
 
 export type Period = "annual" | "monthly";
@@ -53,6 +55,7 @@ export type MapProps = {
   onFailure: () => void;
   cameraAction: { id: number; kind: "in" | "out" | "home" };
   label: string;
+  region: Region;
 };
 
 export type Coastline = {

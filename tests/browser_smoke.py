@@ -28,10 +28,15 @@ def smoke(browser, base_url, screenshots, use_globe):
     page = context.new_page()
     page.on("pageerror", lambda error: errors.append(str(error)))
     start = perf_counter()
-    page.goto(base_url, wait_until="domcontentloaded")
+    with page.expect_response(lambda response: response.url.endswith("/geography/coastline-50m.geojson"),
+                              timeout=25_000) as coast:
+        page.goto(base_url, wait_until="domcontentloaded")
+    coastline = coast.value.json()
+    assert len(coastline["features"]) == 1429
     expect(page.get_by_role("heading", name="Température de l’air")).to_be_visible(timeout=25_000)
     if use_globe:
         expect(page.locator('[data-renderer="cesium"] canvas')).to_be_visible(timeout=25_000)
+        expect(page.locator('[data-renderer="cesium"]')).to_have_attribute("data-coastline", "ready", timeout=25_000)
         expect(page.get_by_role("button", name="Globe 3D")).to_have_attribute("aria-pressed", "true")
     else:
         expect(page.get_by_role("button", name="Carte 2D")).to_have_attribute("aria-pressed", "true",
@@ -54,9 +59,35 @@ def smoke(browser, base_url, screenshots, use_globe):
         expect(page.get_by_role("heading", name="La Rochelle–La Pallice")).to_be_visible()
         page.get_by_text("Saisir les coordonnées", exact=True).click()
         page.screenshot(path=screenshots / "explorer-globe.png", animations="disabled")
+        page.get_by_role("combobox", name="Cadrage").select_option("europe")
+        page.get_by_role("button", name="Vue oblique").click()
+        expect(page.locator('[data-renderer="cesium"][data-projection="oblique"] canvas')).to_be_visible()
+        expect(page.locator(".map-message")).to_have_count(0)
+        expect(page.get_by_role("heading", name="La Rochelle–La Pallice")).to_be_visible()
+        page.screenshot(path=screenshots / "explorer-oblique.png", animations="disabled")
         page.get_by_role("button", name="Carte 2D").click()
     expect(page.locator(".flat-canvas")).to_be_visible()
     expect(page.locator(".map-message")).to_have_count(0)
+    region = page.get_by_role("combobox", name="Cadrage")
+    region.select_option("pacific")
+    expect(region).to_have_value("pacific")
+    flat = page.locator(".flat-canvas")
+    expect(flat).to_have_attribute("data-pannable", "true")
+    page.screenshot(path=screenshots / "explorer-pacific.png", animations="disabled")
+    bounds = flat.bounding_box()
+    assert bounds is not None
+    before_drag = flat.evaluate("(canvas) => canvas.toDataURL()")
+    picked = page.locator(".point-panel h2").text_content()
+    assert picked is not None
+    page.mouse.move(bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(bounds["x"] + bounds["width"] / 2 + 90, bounds["y"] + bounds["height"] / 2, steps=4)
+    expect(flat).to_have_attribute("data-dragging", "true")
+    page.mouse.up()
+    expect(flat).to_have_attribute("data-dragging", "false")
+    expect(page.locator(".point-panel h2")).to_have_text(picked)
+    assert flat.evaluate("(canvas) => canvas.toDataURL()") != before_drag
+    region.select_option("world")
     annual = page.get_by_role("button", name="Annuel", exact=True)
     if annual.count():
         expect(annual).to_have_attribute("aria-pressed", "true")
@@ -178,6 +209,8 @@ def smoke(browser, base_url, screenshots, use_globe):
         expect(page.locator(".map-message")).to_have_count(0)
     page.get_by_role("button", name="EN", exact=True).click()
     expect(page.get_by_role("heading", name="Air temperature")).to_be_visible()
+    expect(page.get_by_role("button", name="Oblique view")).to_be_visible()
+    expect(page.get_by_role("combobox", name="Region")).to_have_value("world")
     page.set_viewport_size({"width": 402, "height": 860})
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.screenshot(path=screenshots / "explorer-mobile.png", animations="disabled")
