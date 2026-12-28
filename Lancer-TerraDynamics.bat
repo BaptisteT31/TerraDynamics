@@ -15,7 +15,6 @@ powershell.exe -NoLogo -NoProfile -Command ^
   "    $python = Join-Path (Get-Location).Path '.venv\Scripts\python.exe';" ^
   "    if (!(Test-Path -LiteralPath $python -PathType Leaf)) { throw 'Python environment is missing. Follow the setup in README.md.' };" ^
   "    if (!(Test-Path -LiteralPath 'apps\web\dist\index.html' -PathType Leaf)) { throw 'The web app is missing. Run npm run --prefix apps/web build.' };" ^
-  "    if (!(Get-ChildItem -Path 'local-data\active*.json' -File -ErrorAction SilentlyContinue)) { throw 'Prepared data is missing. Run terra asset fetch and terra product build.' };" ^
   "    $logs = Join-Path (Get-Location).Path '.scratch';" ^
   "    New-Item -ItemType Directory -Path $logs -Force | Out-Null;" ^
   "    $stderr = Join-Path $logs 'launcher-server.err';" ^

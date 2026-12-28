@@ -1,4 +1,14 @@
 const fr = {
+  record: "Historique", projections: "Projections", dataType: "Origine des données",
+  historyTitle: "Climat depuis 1850", historyIntro: "Anomalies annuelles de température de surface par rapport à 1961–1990",
+  historyLabel: "Analyse d’observations", historyLegend: "Écart à 1961–1990 (°C)",
+  historyYear: "Année historique", year: "Année", noCell: "Données insuffisantes pour cette maille et cette année.",
+  areaValid: "Surface couverte", historyMethod: "Air sur terre et surface de la mer sur une grille de 5° × 5°. HadCRUT5 estime certaines zones peu observées. Les mailles sombres ont moins de 12 mois disponibles.",
+  historyExport: "Séries et sources (JSON)", worldAnomaly: "Anomalie mondiale", localAnomaly: "Anomalie de la maille",
+  confidence: "Intervalle mondial à 95 %", sourcePaper: "Méthode et publication", terms: "Conditions d’utilisation",
+  historyDetails: "Chaque mois est pondéré par sa durée. La moyenne mondiale et ses limites sont publiées séparément par le Met Office. L’intervalle concerne uniquement la moyenne mondiale.",
+  projectionNote: "Simulations sous scénarios, y compris pour les années déjà écoulées.",
+  noProjection: "Les projections CMIP6 nécessitent des jeux de données préparés.",
   downloadSeries: "Exporter la série (CSV)",
   variable: "Variable climatique", temperature: "Température", wind: "Vent",
   windTitle: "Vent de surface", windIntro: "Composantes moyennes mensuelles à 10 m du sol",
@@ -40,6 +50,16 @@ const fr = {
 };
 
 const en: typeof fr = {
+  record: "History", projections: "Projections", dataType: "Data origin",
+  historyTitle: "Climate since 1850", historyIntro: "Annual surface temperature anomalies relative to 1961–1990",
+  historyLabel: "Observation-based analysis", historyLegend: "Change from 1961–1990 (°C)",
+  historyYear: "Historical year", year: "Year", noCell: "Insufficient data for this cell and year.",
+  areaValid: "Area covered", historyMethod: "Land air and sea surface on a 5° × 5° grid. HadCRUT5 estimates some data-sparse areas. Dark cells have fewer than 12 available months.",
+  historyExport: "Series and sources (JSON)", worldAnomaly: "Global anomaly", localAnomaly: "Cell anomaly",
+  confidence: "Global 95% interval", sourcePaper: "Method and publication", terms: "Terms of use",
+  historyDetails: "Monthly values are weighted by duration. The Met Office publishes the global mean and its limits separately. The interval applies only to the global mean.",
+  projectionNote: "Scenario simulations, including for years already elapsed.",
+  noProjection: "CMIP6 projections require prepared datasets.",
   downloadSeries: "Export series (CSV)",
   variable: "Climate variable", temperature: "Temperature", wind: "Wind",
   windTitle: "Near-surface wind", windIntro: "Monthly mean components 10 m above the surface",

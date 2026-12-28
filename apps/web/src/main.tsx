@@ -24,12 +24,15 @@ function App() {
   const [language, setLanguage] = useState<Language>(() => localStorage.getItem("terra-language") === "en" ? "en" : "fr");
   const t = copy[language];
   const [catalog, setCatalog] = useState<Catalog>();
+  const [showHistory, setShowHistory] = useState(false);
+  const history = showHistory || !catalog?.products.length ? catalog?.history : undefined;
+  const [historyYear, setHistoryYear] = useState("");
   const [variable, setVariable] = useState<Variable>("tas");
   const variables = useMemo(() => [...new Set(catalog?.products.map(item => item.variable.id))], [catalog]);
   const activeVariable = variables.includes(variable) ? variable : variables[0];
   const variableProducts = useMemo(() => catalog?.products.filter(item =>
     item.variable.id === activeVariable) ?? [], [catalog, activeVariable]);
-  const isWind = activeVariable === "wind";
+  const isWind = !history && activeVariable === "wind";
   const [arrows, setArrows] = useState(true);
   const [model, setModel] = useState("MIROC6");
   const [scenario, setScenario] = useState("ssp245");
@@ -40,11 +43,11 @@ function App() {
     [variableProducts, activeModel]);
   const product = modelProducts.find(item => item.scenario.id === scenario) ?? modelProducts[0];
   const [requestedPeriod, setPeriod] = useState<Period>("annual");
-  const periods = [...new Set(product?.frames.map(frame => frame.period ?? "monthly"))];
+  const periods: Period[] = history ? ["annual"] : [...new Set(product?.frames.map(frame => frame.period ?? "monthly"))];
   const period = periods.includes(requestedPeriod) ? requestedPeriod : periods[0];
-  const frames = useMemo(() => product?.frames.filter(item => (item.period ?? "monthly") === period)
-    ?? [], [product, period]);
-  const comparable = period && (
+  const frames = useMemo(() => history?.frames ?? product?.frames.filter(item => (item.period ?? "monthly") === period)
+    ?? [], [history, product, period]);
+  const comparable = !history && period && (
     catalog?.comparisons_by_variable?.[activeVariable]?.[activeModel]?.includes(period)
     ?? (!isWind && (catalog?.comparisons_by_model?.[activeModel]?.includes(period)
       ?? (activeModel === "MIROC6" && period === "monthly" && catalog?.comparison_available))));
@@ -60,9 +63,10 @@ function App() {
   const [region, setRegion] = useState<Region>("world");
   const [outlines, setOutlines] = useState(true);
   const [selected, setSelected] = useState<Location>(DEFAULT_LOCATION);
-  const differenceSeriesPath = difference ? "/difference/series?" + differenceQuery + "&" +
-    new URLSearchParams({ lat: String(selected.lat), lon: String(selected.lon) }) : undefined;
-  const [differenceResult, setDifferenceResult] = useState<{ path: string; series?: Series }>();
+  const pointQuery = new URLSearchParams({ lat: String(selected.lat), lon: String(selected.lon) });
+  const differenceSeriesPath = difference ? "/difference/series?" + differenceQuery + "&" + pointQuery : undefined;
+  const derivedPath = history ? "/history/series?" + pointQuery : differenceSeriesPath;
+  const [derivedResult, setDerivedResult] = useState<{ path: string; series?: Series }>();
   const [pointResult, setSeries] = useState<{
     location: Location; model: string; variable: Variable; period: Period; series: Record<string, Series>;
   }>();
@@ -72,15 +76,15 @@ function App() {
   const [autoFallback, setAutoFallback] = useState(false);
 
   useEffect(() => {
-    if (!differenceSeriesPath) return;
+    if (!derivedPath) return;
     const request = new AbortController();
-    get<Series>(differenceSeriesPath, request.signal)
-      .then(series => setDifferenceResult({ path: differenceSeriesPath, series }))
+    get<Series>(derivedPath, request.signal)
+      .then(series => { if (!request.signal.aborted) setDerivedResult({ path: derivedPath, series }); })
       .catch(() => {
-        if (!request.signal.aborted) setDifferenceResult({ path: differenceSeriesPath });
+        if (!request.signal.aborted) setDerivedResult({ path: derivedPath });
       });
     return () => request.abort();
-  }, [differenceSeriesPath]);
+  }, [derivedPath]);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -90,13 +94,13 @@ function App() {
   useEffect(() => {
     const request = new AbortController();
     get<Catalog>("/catalog", request.signal)
-      .then(result => { if (!result.products[0]) setError(true); else setCatalog(result); })
+      .then(result => { if (!result.products[0] && !result.history) setError(true); else setCatalog(result); })
       .catch(() => { if (!request.signal.aborted) setError(true); });
     return () => request.abort();
   }, []);
 
   useEffect(() => {
-    if (!modelProducts.length || !period) return;
+    if (history || !modelProducts.length || !period) return;
     const request = new AbortController();
     setSeries(undefined);
     setSeriesError(false);
@@ -117,22 +121,21 @@ function App() {
       setSeriesError(results.some(result => result.status === "rejected"));
     });
     return () => request.abort();
-  }, [activeModel, activeVariable, modelProducts, period, selected]);
+  }, [activeModel, activeVariable, modelProducts, period, selected, history]);
 
   const count = frames.length;
-  const foundIndex = frames.findIndex(item => item.id === time);
+  const foundIndex = frames.findIndex(item => item.id === (history ? historyYear : time));
   const activeIndex = foundIndex >= 0 ? foundIndex : period === "annual" ? count - 1 : 0;
   useEffect(() => {
-    if (!playing || count < 2) return;
-    const timer = window.setInterval(() => {
-      setTime(value => {
-        const index = frames.findIndex(item => item.id === value);
-        return frames[(index + 1) % count].id;
-      });
-      setMapState(previous => previous === "error" ? previous : "loading");
+    if (!playing || count < 2 || mapState !== "ready") return;
+    const timer = window.setTimeout(() => {
+      const next = frames[(activeIndex + 1) % count].id;
+      if (history) setHistoryYear(next);
+      else setTime(next);
+      setMapState("loading");
     }, 850);
-    return () => clearInterval(timer);
-  }, [playing, count, frames]);
+    return () => clearTimeout(timer);
+  }, [playing, count, frames, history, activeIndex, mapState]);
 
   const ready = useCallback(() => setMapState("ready"), []);
   const flatFailure = useCallback(() => setMapState("error"), []);
@@ -145,7 +148,8 @@ function App() {
   function selectFrame(index: number) {
     setPlaying(false);
     if (index === activeIndex) return;
-    setTime(frames[index].id);
+    if (history) setHistoryYear(frames[index].id);
+    else setTime(frames[index].id);
     setMapState("loading");
   }
 
@@ -201,30 +205,32 @@ function App() {
   const titlePeriod = period === "annual" ? t.annualSeries : t.monthly;
   const timeRange = period === "annual" && frames.length
     ? frames[0].id + "–" + frames.at(-1)!.id : "2100";
+  const tickStep = history ? 25 : count > 40 ? 15 : 5;
   const ticks = frames.map((item, index) => ({ item, index })).filter(({ index }) =>
-    period === "monthly" || index % 5 === 0 || index === frames.length - 1);
-  const activeDifferenceResult = differenceResult?.path === differenceSeriesPath ? differenceResult : undefined;
-  const series = difference ? activeDifferenceResult?.series : product && records?.[product.scenario.id];
+    period === "monthly" || index % tickStep === 0 || index === frames.length - 1);
+  const activeDerived = derivedResult?.path === derivedPath ? derivedResult : undefined;
+  const series = derivedPath ? activeDerived?.series : product && records?.[product.scenario.id];
   const otherSeries = !difference && other ? records?.[other.scenario.id] : undefined;
   const selectedPoint = series?.values.find(item => item.id === frame?.id);
   const selectedValue = selectedPoint?.value;
-  const units = difference?.units ?? product?.variable.units ?? "";
+  const units = history ? "°C" : difference?.units ?? product?.variable.units ?? "";
   const otherValue = otherSeries?.values.find(item => item.id === frame?.id)?.value;
   const selectedPilot = selected.lat === DEFAULT_LOCATION.lat && selected.lon === DEFAULT_LOCATION.lon;
-  const palette = difference?.palette ?? product?.render.palette ?? [];
-  const legend = difference ? t.differenceOrder + " (" + units + ")" : isWind ? t.windLegend : t.legend;
-  const legendTicks = difference ? palette.map(([value], index) => {
+  const palette = history?.palette ?? difference?.palette ?? product?.render.palette ?? [];
+  const legend = history ? t.historyLegend : difference ? t.differenceOrder + " (" + units + ")" : isWind ? t.windLegend : t.legend;
+  const legendTicks = difference || history ? palette.map(([value], index) => {
     const bound = index === 0 ? "≤" : index === palette.length - 1 ? "≥" : "";
     return bound + (value > 0 ? "+" : "") + value;
   }) : isWind ? ["0", "3", "6", "9", "12", "≥15"] : ["≤−55", "−30", "−5", "20", "≥45"];
-  const map = frame && product ? {
-    frameUrl: difference ? API + "/difference/frames/" + frame.id + ".png?" + differenceQuery
+  const map = frame && (product || history) ? {
+    frameUrl: history ? API + "/history/frames/" + frame.id + ".png"
+      : difference ? API + "/difference/frames/" + frame.id + ".png?" + differenceQuery
       : API + "/frames/" + frame.id + ".png?" + new URLSearchParams({
       scenario: product.scenario.id, model: product.model.id, variable: activeVariable,
       ...(isWind ? { arrows: String(arrows) } : {}),
     }),
     selected, outlines, onSelect: setSelected, onReady: ready,
-    cameraAction, region, label: difference ? legend : isWind ? t.windMapLabel : t.mapLabel,
+    cameraAction, region, label: history || difference ? legend : isWind ? t.windMapLabel : t.mapLabel,
   } : null;
 
   function movePoint(event: FormEvent<HTMLFormElement>) {
@@ -244,7 +250,7 @@ function App() {
       <span className="top-divider" />
       <span className="top-section">{t.explorer}</span>
       <div className="top-actions">
-        {product && <span className="local-status"><span aria-hidden="true" />{t.local}</span>}
+        {(product || history) && <span className="local-status"><span aria-hidden="true" />{t.local}</span>}
         <div className="switch language-switch" aria-label={language === "fr" ? "Langue" : "Language"}>
           <button type="button" aria-pressed={language === "fr"} onClick={() => setLanguage("fr")}>FR</button>
           <button type="button" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>EN</button>
@@ -252,10 +258,26 @@ function App() {
       </div>
     </header>
     <main className="workspace">
+      {catalog?.history && <div className="origin-bar">
+        <div className="switch" role="group" aria-label={t.dataType}>
+          {[true, false].map(historical =>
+            <button type="button" key={String(historical)} disabled={!historical && !product}
+              aria-pressed={Boolean(history) === historical} onClick={() => {
+                if (Boolean(history) === historical) return;
+                setPlaying(false);
+                setShowHistory(historical);
+                setMapState("loading");
+              }}>{historical ? t.record : t.projections}
+              <span>{historical ? catalog.history!.frames[0].id + "–" + catalog.history!.frames.at(-1)!.id
+                : product && product.frames[0].id.slice(0, 4) + (product.frames[0].period === "annual" ? "–2100" : "")}</span>
+            </button>)}
+        </div>
+        <span>{!product ? t.noProjection : history ? t.historyLabel + " · " + history.id : t.projectionNote}</span>
+      </div>}
       <div className="page-heading">
-        <div><h1>{isWind ? t.windTitle : t.title}</h1>
-          <p>{isWind ? t.windIntro : period === "annual" ? t.annualIntro : t.intro}</p></div>
-        {product && <div className="project-id">
+        <div><h1>{history ? t.historyTitle : isWind ? t.windTitle : t.title}</h1>
+          <p>{history ? t.historyIntro : isWind ? t.windIntro : period === "annual" ? t.annualIntro : t.intro}</p></div>
+        {product && !history && <div className="project-id">
           <span className="project-type">{t.projection}</span>
           {variables.length > 1 && <div className="switch variable-switch" role="group" aria-label={t.variable}>
             {variables.map(id => <button type="button" key={id}
@@ -278,8 +300,8 @@ function App() {
             : <span className="scenario-code">{product.scenario.label}</span>}
         </div>}
       </div>
-      {!product && <div className="notice" role={error ? "alert" : "status"}>{error ? t.failed : t.loadingData}</div>}
-      {product && frame && map && <div className="workspace-grid">
+      {!product && !history && <div className="notice" role={error ? "alert" : "status"}>{error ? t.failed : t.loadingData}</div>}
+      {frame && map && <div className="workspace-grid">
         <section className="map-card" aria-label={t.explorer}>
           <div className="map-header">
             <div className="map-navigation">
@@ -347,8 +369,12 @@ function App() {
             </button>
             <div className="month-track">
               <div className="timeline-head">
-                <label htmlFor="time-slider">{period === "annual" ? t.timelineAnnual : t.timeline}
+                <label htmlFor="time-slider">{history ? t.historyYear : period === "annual" ? t.timelineAnnual : t.timeline}
                   <strong>{timeRange}</strong></label>
+                {period === "annual" && <select className="year-picker" aria-label={t.year}
+                  value={activeIndex} onChange={event => selectFrame(Number(event.target.value))}>
+                  {frames.map((item, index) => <option value={index} key={item.id}>{item.id}</option>)}
+                </select>}
                 {periods.length > 1 && <div className="switch period-switch" role="group" aria-label={t.period}>
                   {periods.map(value => <button type="button" key={value}
                     aria-pressed={value === period} onClick={() => selectPeriod(value)}>
@@ -372,11 +398,23 @@ function App() {
         </section>
 
         <aside className="inspector">
+          {history && <section className="panel history-panel">
+            <div className="global-row"><span>{t.worldAnomaly} · {frame.id}</span>
+              <strong>{num(frame.global_mean_c)} <small>°C</small></strong></div>
+            <SeriesChart values={frames.map(item => item.global_mean_c ?? null)}
+              bounds={frames.map(item => [item.lower_c!, item.upper_c!])}
+              active={activeIndex} dates={frames.map(item => item.id)} names={[t.worldAnomaly]}
+              label={t.worldAnomaly} units={units} format={num} onSelect={selectFrame} />
+            <div className="chart-time"><span>{frames[0].id}</span><span>{frames.at(-1)!.id}</span></div>
+            <p className="history-interval">{t.confidence} · {num(frame.lower_c)} / {num(frame.upper_c)} °C</p>
+            <p className="native">{t.areaValid} · {num((frame.area_fraction ?? 0) * 100)} %</p>
+          </section>}
           <section className="panel point-panel">
             <p className="eyebrow"><span className="target-icon" aria-hidden="true">⌖</span> {t.selected}</p>
             <h2>{selectedPilot ? t.location : pair(selected)}</h2>
             <p className="coords">{selectedPilot ? pair(selected) : t.help}</p>
             {difference && <p className="native">{t.differenceOrder}</p>}
+            {history && <p className="native">{t.localAnomaly} · 1961–1990</p>}
             <div className="measurement" aria-live="polite">
               <strong>{num(selectedValue)}</strong><span>{units}</span>
             </div>
@@ -385,8 +423,9 @@ function App() {
             </div>}
             {series ? <p className="native">{series.native_cell ? <>{t.native} <strong>{pair(series.native_cell)}</strong></>
               : t.outsideGrid}</p>
-              : <p className="native" role="status">{(difference ? activeDifferenceResult : seriesError)
+              : <p className="native" role="status">{(derivedPath ? activeDerived : seriesError)
                 ? t.seriesFailed : t.loadingSeries}</p>}
+            {history && selectedValue === null && <p className="native">{t.noCell}</p>}
             {isWind && !difference && selectedPoint && selectedPoint.value !== null && <dl className="facts wind-components">
               <div><dt>{t.eastward}</dt><dd>{num(selectedPoint.eastward_mps)} m/s</dd></div>
               <div><dt>{t.northward}</dt><dd>{num(selectedPoint.northward_mps)} m/s</dd></div>
@@ -398,9 +437,9 @@ function App() {
               {series && <SeriesChart values={series.values.map(item => item.value)}
                 comparison={otherSeries?.values.map(item => item.value)} active={activeIndex}
                 dates={frames.map(item => frameLabel(item.id))}
-                names={difference ? [t.differenceOrder] : otherSeries && other
+                names={history ? [t.localAnomaly] : difference ? [t.differenceOrder] : otherSeries && other
                   ? [product.scenario.label, other.scenario.label] : [product.scenario.label]}
-                label={[titlePeriod, difference ? t.differenceOrder : product.scenario.label,
+                label={[titlePeriod, history ? t.localAnomaly : difference ? t.differenceOrder : product.scenario.label,
                   otherSeries && other?.scenario.label].filter(Boolean).join(" · ")}
                 units={units} format={num} onSelect={selectFrame} />}
               {otherSeries && <div className="series-key"><span>{product.scenario.label}</span>
@@ -411,7 +450,10 @@ function App() {
             {series && differenceSeriesPath && <div className="series-downloads">
               <a href={API + differenceSeriesPath} download="terradynamics-scenario-difference.json">{t.differenceDownload}</a>
             </div>}
-            {series && !difference && <div className="series-downloads" role="group" aria-label={t.downloadSeries}>
+            {history && series && <div className="series-downloads">
+              <a href={API + derivedPath + "&export=true"} download="hadcrut5-annual.json">{t.historyExport}</a>
+            </div>}
+            {series && !history && !difference && <div className="series-downloads" role="group" aria-label={t.downloadSeries}>
               {[product, ...(other && otherSeries ? [other] : [])].map(item =>
                 <a key={item.id} href={API + "/series?" + new URLSearchParams({
                   lat: String(selected.lat), lon: String(selected.lon), model: item.model.id,
@@ -428,7 +470,18 @@ function App() {
             </details>
           </section>
 
-          <section className="panel context-panel">
+          {history ? <section className="panel context-panel">
+            <h2>{history.id}</h2>
+            <p className="native">{t.historyMethod}</p>
+            <details className="source-details">
+              <summary>{t.source}</summary>
+              <p>{t.historyDetails}</p>
+              <p>{history.acknowledgement}</p>
+              <a href="https://doi.org/10.1029/2019JD032361" target="_blank" rel="noreferrer">{t.sourcePaper} ↗</a>
+              <a href={history.terms} target="_blank" rel="noreferrer">{t.terms} ↗</a>
+              <a href={API + "/history/manifest"} download="hadcrut5-manifest.json">{t.download} ↓</a>
+            </details>
+          </section> : <section className="panel context-panel">
             {difference ? <p className="native">{t.differenceNote} {isWind && t.windDifferenceNote}</p>
               : <div className="global-row"><span>{isWind ? t.windMean : product.spatial_support
               && product.spatial_support.coverage_fraction < 0.999999 ? t.globalCovered : t.global}</span>
@@ -457,7 +510,7 @@ function App() {
                 scenario: product.scenario.id, model: product.model.id, variable: activeVariable,
               })}>{t.download} ↓</a>
             </details>}
-          </section>
+          </section>}
         </aside>
       </div>}
     </main>

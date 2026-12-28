@@ -19,7 +19,7 @@ from .climate import ANNUAL_IDS, MONTHLY_IDS, NativeGrid, read_temperature
 from .wind import (ARROW_LATITUDE_LIMIT, ARROW_MIN_MAGNITUDE, WIND_SCALE,
                    direction_from, draw_arrows, read_wind)
 
-RECIPE = "native-cell-monthly-and-annual-3"
+RECIPE = "native-cell-monthly-and-annual-2015-4"
 WIND_RECIPE = "native-monthly-vector-1"
 WIDTH, HEIGHT = 1024, 512
 SCALE = [
@@ -146,7 +146,7 @@ def build_product(cache, data_root, scenario=DEFAULT_SCENARIO, model=DEFAULT_MOD
                 "shape": [int(grid.lat.size), int(grid.lon.size)],
             }
             manifest = {
-                "schema_version": 2,
+                "schema_version": 2 if wind else 3,
                 "id": product_id(scenario, model, variable=variable),
                 "revision": digest,
                 "built_at": datetime.now(timezone.utc).isoformat(),
@@ -243,19 +243,23 @@ class PilotProduct:
         schema = manifest["schema_version"]
         wind = variable == "wind"
         legacy = schema == 1 and model == DEFAULT_MODEL and not wind
-        expected = MONTHLY_IDS if legacy or wind else ANNUAL_IDS + MONTHLY_IDS
+        annual_ids = ANNUAL_IDS[-31:] if schema == 2 else ANNUAL_IDS
+        expected = MONTHLY_IDS if legacy or wind else annual_ids + MONTHLY_IDS
         if tuple(item["id"] for item in frames) != expected:
             raise ValueError("Invalid prepared product frame catalogue")
         periods = ["monthly"] * len(MONTHLY_IDS)
-        if not wind:
-            periods = ["annual"] * len(ANNUAL_IDS) + periods
+        if not wind and not legacy:
+            periods = ["annual"] * len(annual_ids) + periods
         if not legacy and [item.get("period") for item in frames] != periods:
             raise ValueError("Invalid prepared product time frequencies")
         required = ["grid.npz", "coastline.geojson", *(frame_filename(frame, variable) for frame in expected)]
         if wind:
             required.extend(frame_filename(frame, variable, arrows=True) for frame in expected)
-        if (not (legacy or schema == 2)
-                or manifest["id"] != product_id(scenario, model, legacy, variable=variable)
+        expected_id = product_id(scenario, model, legacy, variable=variable)
+        if schema == 2 and not wind:
+            expected_id = f"{model.lower()}-tas-{scenario}-2070-2100"
+        if (not (legacy or schema == 2 or (schema == 3 and not wind))
+                or manifest["id"] != expected_id
                 or manifest["variable"]["id"] != variable
                 or manifest["model"]["id"] != model
                 or manifest["scenario"] != {"id": scenario, "label": SCENARIOS[scenario]}

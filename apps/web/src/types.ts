@@ -12,6 +12,9 @@ export type Frame = {
   end: string;
   global_mean_c?: number | null;
   global_mean_mps?: number | null;
+  lower_c?: number;
+  upper_c?: number;
+  area_fraction?: number;
 };
 
 export type Product = {
@@ -30,6 +33,13 @@ export type Product = {
 };
 
 export type Catalog = {
+  history?: {
+    id: string;
+    frames: Frame[];
+    palette: [number, string][];
+    acknowledgement: string;
+    terms: string;
+  } | null;
   products: Product[];
   comparisons_by_model?: Record<string, Period[]>;
   comparisons_by_variable?: Partial<Record<Variable, Record<string, Period[]>>>;

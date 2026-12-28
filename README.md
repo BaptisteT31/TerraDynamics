@@ -2,7 +2,7 @@
 
 **Stage** · Public source alpha, local climate explorer.
 
-TerraDynamics is a local-first Earth-system laboratory. The atlas displays annual near-surface air temperature from 2070 to 2100 and twelve monthly means for 2100. Both MIROC6 and MPI-ESM1-2-LR support SSP2-4.5 and SSP5-8.5. MIROC6 also supplies 10 m monthly wind fields for both scenarios in 2100, with selectable flow arrows and interactive native component readouts. The explorer includes a provider-free 3D globe, a CPU 2D reference view, paired point series, English and French interfaces, and exportable provenance manifests.
+TerraDynamics is a local-first Earth-system laboratory. History displays annual HadCRUT5 surface temperature anomalies for 1850–2025 relative to 1961–1990, with an independent global summary supplied by the same producer. Projections displays annual near-surface air temperature for 2015–2100 and twelve monthly means for 2100. Both MIROC6 and MPI-ESM1-2-LR support SSP2-4.5 and SSP5-8.5. MIROC6 also supplies 10 m monthly wind fields for both scenarios in 2100. The explorer includes a provider-free 3D globe, a CPU 2D reference view, paired point series, English and French interfaces, and exportable provenance manifests.
 
 ## Run locally
 
@@ -13,6 +13,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[test]"
 npm ci --prefix apps/web
 npm run --prefix apps/web build
+# The three following commands are optional for a history-only installation.
 .\.venv\Scripts\terra.exe asset plan
 .\.venv\Scripts\terra.exe asset fetch
 .\.venv\Scripts\terra.exe product build
@@ -21,7 +22,7 @@ npm run --prefix apps/web build
 
 After setup on Windows, double-click [Lancer-TerraDynamics.bat](Lancer-TerraDynamics.bat) to start the server and open the default browser. The launcher reuses a ready instance.
 
-Open [the local explorer](http://127.0.0.1:8765/). The asset command checks pinned sizes and hashes and reads existing files from `.scratch/` when available. Fresh acquisition transfers around 186.1 MB for the six prepared temperature and wind products, in addition to the package installations. Once prepared, the explorer runs from local files, including its 3D base assets and coastlines.
+Open [the local explorer](http://127.0.0.1:8765/). The asset command checks pinned sizes and hashes and reads existing files from `.scratch/` when available. Fresh acquisition transfers around 281 MB for the six prepared temperature and wind products, in addition to the package installations. Once prepared, the explorer runs from local files, including its 3D base assets and coastlines.
 
 The map toolbar switches between the 3D globe, the 2D reference map and the oblique perspective. Choose a regional framing with the region selector, and drag a zoomed 2D map to pan. All three views use the same local [Natural Earth 1:50m display coastline](experiments/ATLAS_VIEWS.md).
 
@@ -33,7 +34,9 @@ The point inspector downloads a CSV per displayed scenario. The export includes 
 
 ## Project references
 
-- [2070–2100 atlas and validation](docs/ATLAS_2070_2100.md)
+- [Scientific audit and 30 proposed improvements](docs/SCIENTIFIC_AUDIT.md)
+- [Historical analysis, 2015–2100 projections and numerical verification](experiments/HISTORY.md)
+- [Earlier 2070–2100 atlas and validation](docs/ATLAS_2070_2100.md)
 - [MIROC6 10 m wind atlas](docs/WIND_ATLAS_2100.md)
 - [Phase 1 alpha and test record](docs/PHASE_1_ALPHA.md)
 - [La Rochelle–La Pallice vertical-reference audit](docs/COASTAL_PILOT_LA_PALLICE.md)
@@ -43,6 +46,8 @@ The point inspector downloads a CSV per displayed scenario. The export includes 
 - [Project vision](docs/PROJECT_VISION.md), [performance budget](docs/PERFORMANCE_BUDGET.md), [risk register](docs/RISK_REGISTER.md) and [design system](docs/DESIGN_SYSTEM.md)
 
 ## Licence and source attribution
+
+HadCRUT.5.2.0.0 data were obtained from [the Met Office](https://www.metoffice.gov.uk/hadobs/hadcrut5/) on 28 December 2026 and are © British Crown Copyright, Met Office 2026, provided under an [Open Government License](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). The included annual grids are derived from monthly analysis fields. [Morice et al. (2021)](https://doi.org/10.1029/2019JD032361)
 
 Project code is available under [Apache-2.0](LICENSE). The MIROC6 and MPI-ESM1-2-LR climate data use CC BY-SA 4.0 as declared by their producers. The coastline is from Natural Earth, whose data are public domain. The build downloads data separately using the pinned source catalogue, and each prepared product carries its own data provenance. [CMIP citation and licences](https://www.wcrp-cmip.org/cmip-data-citation-and-licenses/) · [Natural Earth terms](https://www.naturalearthdata.com/about/terms-of-use/)
 

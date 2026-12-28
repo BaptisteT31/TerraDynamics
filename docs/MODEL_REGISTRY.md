@@ -2,6 +2,8 @@
 
 A registry entry is scoped to an adapter, a version, a product and a validation level.
 
+[HadCRUT.5.2.0.0 and the extended CMIP6 temperature atlas](../experiments/HISTORY.md) are numerically tested. The bundled observation-based analysis covers 1850–2025. Schema 3 temperature projections cover 2015–2100. Independent external comparison and validation for local impacts remain pending.
+
 The [scenario difference layer](SCENARIO_DIFFERENCES.md) is a derived CMIP6 product. Numerical checks cover signed subtraction and missing cells on synthetic inputs, with arithmetic cross-checks on prepared MIROC6 temperature and wind. External reference comparison and use-case validation are pending. See the [experiment record](../experiments/SCENARIO_DIFFERENCES.md).
 
 | Candidate | Inputs → outputs and support | Limits and evidence | Local status |

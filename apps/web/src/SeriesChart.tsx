@@ -3,8 +3,9 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 const axisWidth = 68;
 const rightPadding = 8;
 
-export function SeriesChart({ values, comparison, active, dates, names, units, format, label, onSelect }: {
+export function SeriesChart({ values, comparison, bounds, active, dates, names, units, format, label, onSelect }: {
   values: (number | null)[];
+  bounds?: [number, number][];
   comparison?: (number | null)[];
   active: number;
   dates: string[];
@@ -48,7 +49,8 @@ export function SeriesChart({ values, comparison, active, dates, names, units, f
     const canvas = ref.current;
     const context = canvas?.getContext("2d");
     if (!canvas || !context) return;
-    const present = [...values, ...(comparison ?? [])].filter((value): value is number => value !== null);
+    const present = [...values, ...(comparison ?? []), ...(bounds?.flat() ?? [])]
+      .filter((value): value is number => value !== null);
     function draw() {
       if (!canvas || !context) return;
       const { width, height } = canvas.getBoundingClientRect();
@@ -77,6 +79,14 @@ export function SeriesChart({ values, comparison, active, dates, names, units, f
         context.moveTo(axisWidth, axis);
         context.lineTo(width - rightPadding, axis);
         context.stroke();
+      }
+      if (bounds) {
+        context.beginPath();
+        bounds.forEach(([, high], i) => context.lineTo(x(i), y(high)));
+        for (let i = bounds.length - 1; i >= 0; i--) context.lineTo(x(i), y(bounds[i][0]));
+        context.closePath();
+        context.fillStyle = "#69d5d24f";
+        context.fill();
       }
       context.strokeStyle = "#8195b2a0";
       context.beginPath();
@@ -116,7 +126,7 @@ export function SeriesChart({ values, comparison, active, dates, names, units, f
     observer.observe(canvas);
     draw();
     return () => observer.disconnect();
-  }, [values, comparison, inspected, format]);
+  }, [values, comparison, bounds, inspected, format]);
   return <>
     <canvas className="series-chart" ref={ref} role="slider" tabIndex={0} aria-label={label}
       aria-valuemin={1} aria-valuemax={values.length} aria-valuenow={active + 1}

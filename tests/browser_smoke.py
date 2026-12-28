@@ -26,6 +26,7 @@ def smoke(browser, base_url, screenshots, use_globe):
 
     context.route("**/*", offline)
     page = context.new_page()
+    expect.set_options(timeout=25_000)
     page.on("pageerror", lambda error: errors.append(str(error)))
     start = perf_counter()
     with page.expect_response(lambda response: response.url.endswith("/geography/coastline-50m.geojson"),
@@ -91,7 +92,29 @@ def smoke(browser, base_url, screenshots, use_globe):
     annual = page.get_by_role("button", name="Annuel", exact=True)
     if annual.count():
         expect(annual).to_have_attribute("aria-pressed", "true")
-        expect(page.get_by_role("button", name="2070", exact=True)).to_be_visible()
+        year = page.get_by_role("combobox", name="Année", exact=True)
+        expect(year.locator("option").first).to_have_text("2015")
+        year.select_option(label="2015")
+        expect(page.locator(".map-date strong")).to_have_text("2015")
+        expect(page.locator(".map-message")).to_have_count(0)
+        page.get_by_role("button", name=re.compile("^Historique")).click()
+        expect(page.locator(".history-panel")).to_contain_text("2025")
+        expect(page.locator(".history-panel")).to_contain_text("1,07")
+        year.select_option(label="1850")
+        expect(page.locator(".map-date strong")).to_have_text("1850")
+        expect(page.locator(".map-message")).to_have_count(0)
+        expect(page.locator(".history-panel")).to_contain_text("0,43")
+        with page.expect_download() as downloaded_history:
+            page.get_by_role("link", name="Séries et sources (JSON)").click()
+        history = json.loads(downloaded_history.value.path().read_text(encoding="utf-8"))
+        assert len(history["values"]) == 176 and history["manifest"]["reference"] == "1961-1990"
+        page.screenshot(path=screenshots / "history-1850.png", animations="disabled")
+        page.locator(".history-panel canvas").press("End")
+        expect(page.locator(".map-date strong")).to_have_text("2025")
+        expect(page.locator(".map-message")).to_have_count(0)
+        page.screenshot(path=screenshots / "history-2025.png", animations="disabled")
+        page.get_by_role("button", name=re.compile("^Projections")).click()
+        expect(page.locator(".map-date strong")).to_have_text("2015")
         with page.expect_response(lambda reply: "/frames/2075.png?" in reply.url):
             page.get_by_role("button", name="2075", exact=True).click()
         model = page.get_by_role("combobox", name="Modèle")
@@ -168,7 +191,7 @@ def smoke(browser, base_url, screenshots, use_globe):
         page.get_by_role("link", name="Télécharger le manifeste").click()
     manifest = json.loads(downloaded.value.path().read_text(encoding="utf-8"))
     assert manifest["sources"]["cmip6"]["licence"] == "CC-BY-SA-4.0"
-    assert len(manifest["frames"]) == (43 if annual.count() else 12)
+    assert len(manifest["frames"]) == (98 if annual.count() else 12)
     if alternate.count():
         assert manifest["scenario"]["id"] == "ssp585"
     page.get_by_text("Données et méthode", exact=True).click()

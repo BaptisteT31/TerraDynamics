@@ -17,6 +17,7 @@ from . import __version__
 from .assets import (DEFAULT_MODEL, DEFAULT_SCENARIO, DEFAULT_VARIABLE, PRODUCT_MODELS, SCENARIOS,
                      Model, Period, Scenario, Variable, product_keys)
 from .product import PilotProduct, frame_filename
+from .history import History, YEARS
 from .difference import PALETTES, UNITS, difference_png, difference_series, matched_frames
 
 log = logging.getLogger(__name__)
@@ -50,6 +51,11 @@ def point_csv(result, manifest, period):
 def create_app(data_root: Path, web_root: Path):
     @asynccontextmanager
     async def lifespan(app):
+        try:
+            app.state.history = History.load()
+        except (OSError, ValueError, KeyError) as error:
+            log.warning("Historical analysis unavailable: %s", error)
+            app.state.history = None
         products = {}
         for model, scenario, variable in product_keys():
             try:
@@ -85,21 +91,48 @@ def create_app(data_root: Path, web_root: Path):
 
     @app.get("/api/v1/health")
     def health():
-        active = next(iter(app.state.products.values()), None)
+        active = next(iter(app.state.products.values()), app.state.history)
         return {"ready": active is not None, "revision": active.manifest["revision"] if active else None}
 
     @app.get("/api/v1/catalog")
     def catalog():
-        if not app.state.products:
+        if not app.state.products and not app.state.history:
             raise HTTPException(503, detail="PRODUCT_UNAVAILABLE")
         return {
             "products": [item.manifest for item in app.state.products.values()],
+            "history": app.state.history.manifest if app.state.history else None,
             "comparison_available": "monthly" in app.state.comparisons[DEFAULT_VARIABLE].get(DEFAULT_MODEL, []),
             "comparisons_by_model": app.state.comparisons[DEFAULT_VARIABLE],
             "comparisons_by_variable": app.state.comparisons,
             "difference_styles": {variable: {"palette": palette, "units": UNITS[variable]}
                                   for variable, palette in PALETTES.items()},
         }
+
+    def historical_analysis():
+        if app.state.history is None:
+            raise HTTPException(503, detail="HISTORY_UNAVAILABLE")
+        return app.state.history
+
+    @app.get("/api/v1/history/frames/{year}.png")
+    def historical_frame(year: int):
+        if year not in YEARS:
+            raise HTTPException(404, detail="FRAME_UNAVAILABLE")
+        png = historical_analysis().png(year)
+        return Response(png, media_type="image/png", headers={"X-Content-SHA256": sha256(png).hexdigest()})
+
+    @app.get("/api/v1/history/manifest")
+    def historical_manifest():
+        return historical_analysis().manifest
+
+    @app.get("/api/v1/history/series")
+    def historical_series(lat: Annotated[float, Query(ge=-90, le=90)],
+                          lon: Annotated[float, Query(ge=-180, le=180)],
+                          export: bool = False):
+        analysis = historical_analysis()
+        result = analysis.series(lat, lon)
+        if export:
+            result["manifest"] = analysis.manifest
+        return result
 
     @app.get("/api/v1/difference/series")
     def scenario_difference_series(lat: Annotated[float, Query(ge=-90, le=90)],

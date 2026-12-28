@@ -1,4 +1,14 @@
 {
+  "tas-data-0.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/tas/gn/v20190627/tas/0.0.0",
+    "bytes": 47401261,
+    "sha256": "f10da74f59a1495a17e3cbc0dfc8b80d2a50d9019fa43d91544a9318584fb28b"
+  },
+  "tas585-data-0.bin": {
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp585/r1i1p1f1/Amon/tas/gn/v20190627/tas/0.0.0",
+    "bytes": 47407810,
+    "sha256": "525f4bde60192f95610862396b7b92ea72c37f6fff779a5bcf4b35ac03ef9f9e"
+  },
   "tas-data.bin": {
     "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/ScenarioMIP/MIROC/MIROC6/ssp245/r1i1p1f1/Amon/tas/gn/v20190627/tas/1.0.0",
     "bytes": 34214144,

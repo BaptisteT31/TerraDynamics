@@ -74,7 +74,7 @@ class NativeGrid:
                    for axis in ("lat", "lon", "lat_bounds", "lon_bounds"))
 
 
-FIRST_YEAR, LAST_YEAR = 2070, 2100
+FIRST_YEAR, LAST_YEAR = 2015, 2100
 ANNUAL_IDS = tuple(str(year) for year in range(FIRST_YEAR, LAST_YEAR + 1))
 MONTHLY_IDS = tuple(f"{LAST_YEAR}-{month:02}" for month in range(1, 13))
 

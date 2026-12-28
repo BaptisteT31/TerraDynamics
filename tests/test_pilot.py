@@ -99,8 +99,9 @@ class ContractTests(unittest.TestCase):
     def test_reports_missing_product_and_checks_coordinates(self):
         with TemporaryDirectory() as root:
             with TestClient(create_app(Path(root), Path(root)), base_url="http://localhost") as client:
-                self.assertEqual(client.get("/api/v1/health").json(), {"ready": False, "revision": None})
-                self.assertEqual(client.get("/api/v1/catalog").status_code, 503)
+                self.assertTrue(client.get("/api/v1/health").json()["ready"])
+                self.assertEqual(client.get("/api/v1/catalog").json()["products"], [])
+                self.assertEqual(client.get("/api/v1/series?lat=0&lon=0").status_code, 503)
                 self.assertEqual(client.get("/api/v1/series?lat=91&lon=0").status_code, 422)
                 self.assertEqual(client.get("http://nonlocal/api/v1/health").status_code, 400)
 
@@ -192,7 +193,8 @@ class PilotTests(unittest.TestCase):
                 "lat": 46.16, "lon": -1.22, "model": "MPI-ESM1-2-LR", "period": "annual",
             }).json()
             self.assertEqual(annual, mpi.series(46.16, -1.22, "annual"))
-            self.assertEqual([f["id"] for f in annual["values"]], [str(n) for n in range(2070, 2101)])
+            first_year = 2015 if mpi.manifest["schema_version"] == 3 else 2070
+            self.assertEqual([f["id"] for f in annual["values"]], [str(n) for n in range(first_year, 2101)])
             self.assertNotEqual(annual["native_cell"], miroc.series(46.16, -1.22)["native_cell"])
             mpi_frame = client.get("/api/v1/frames/2070.png?model=MPI-ESM1-2-LR")
             miroc_frame = client.get("/api/v1/frames/2070.png")
@@ -209,11 +211,11 @@ class PilotTests(unittest.TestCase):
             self.assertTrue(all(value["value"] is None for value in pole["values"]))
             export = client.get("/api/v1/series?lat=90&lon=0&model=MPI-ESM1-2-LR&period=annual&format=csv")
             rows = list(csv.DictReader(StringIO(export.content.decode("utf-8-sig"))))
-            self.assertEqual(len(rows), 31)
-            self.assertEqual(rows[0]["end_exclusive"], "2071-01-01T00:00:00")
+            self.assertEqual(len(rows), 2101 - first_year)
+            self.assertEqual(rows[0]["end_exclusive"], f"{first_year + 1}-01-01T00:00:00")
             self.assertEqual(rows[0]["value"], "")
             self.assertEqual(rows[0]["cell_lat"], "")
-            self.assertEqual(client.get("/api/v1/frames/2069.png?model=MPI-ESM1-2-LR").status_code, 404)
+            self.assertEqual(client.get(f"/api/v1/frames/{first_year - 1}.png?model=MPI-ESM1-2-LR").status_code, 404)
 
 
     @unittest.skipUnless(all(Path(f"local-data/active-miroc6-{s}-wind.json").is_file()
