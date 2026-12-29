@@ -3,7 +3,7 @@ import type { Region } from "./maps/views";
 export type Location = { lat: number; lon: number };
 
 export type Period = "annual" | "monthly";
-export type Variable = "tas" | "wind";
+export type Variable = "tas" | "wind" | "pr";
 
 export type Frame = {
   id: string;
@@ -12,6 +12,7 @@ export type Frame = {
   end: string;
   global_mean_c?: number | null;
   global_mean_mps?: number | null;
+  global_mean_mm?: number | null;
   lower_c?: number;
   upper_c?: number;
   area_fraction?: number;
@@ -22,9 +23,9 @@ export type Product = {
   revision: string;
   scenario: { id: string; label: string };
   model: { id: string; member: string; nominal_resolution: string; shape: [number, number] };
-  variable: { id: Variable; height_m: number; units: string; source_units: string; calendar: string };
+  variable: { id: Variable; height_m: number | null; units: string; source_units: string; calendar: string };
   spatial_support?: { latitude_bounds: [number, number]; coverage_fraction: number };
-  render: { size: [number, number]; palette: [number, string][] };
+  render: { size: [number, number]; palette: [number, string][]; monthly_palette?: [number, string][] };
   frames: Frame[];
   sources: {
     cmip6: { licence: string; version: string; documentation: string; terms: string };
@@ -44,7 +45,7 @@ export type Catalog = {
   comparisons_by_model?: Record<string, Period[]>;
   comparisons_by_variable?: Partial<Record<Variable, Record<string, Period[]>>>;
   comparison_available?: boolean;
-  difference_styles?: Record<Variable, { units: string; palette: [number, string][] }>;
+  difference_styles?: Record<Variable, { units: string; palette: [number, string][]; monthly_palette?: [number, string][] }>;
 };
 
 export type Series = {

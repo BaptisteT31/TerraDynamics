@@ -14,6 +14,7 @@ import "./style.css";
 
 const Globe = lazy(() => import("./maps/CesiumMap"));
 const Evaluation = lazy(() => import("./Evaluation"));
+const Ocean = lazy(() => import("./Ocean"));
 type CameraAction = { id: number; kind: "in" | "out" | "home" };
 
 async function get<T>(path: string, signal: AbortSignal): Promise<T> {
@@ -26,6 +27,7 @@ function App() {
   const [language, setLanguage] = useState<Language>(() => localStorage.getItem("terra-language") === "en" ? "en" : "fr");
   const t = copy[language];
   const [evaluating, setEvaluating] = useState(false);
+  const [ocean, setOcean] = useState(false);
   const [catalog, setCatalog] = useState<Catalog>();
   const [showHistory, setShowHistory] = useState(false);
   const history = showHistory || !catalog?.products.length ? catalog?.history : undefined;
@@ -36,6 +38,7 @@ function App() {
   const variableProducts = useMemo(() => catalog?.products.filter(item =>
     item.variable.id === activeVariable) ?? [], [catalog, activeVariable]);
   const isWind = !history && activeVariable === "wind";
+  const isRain = !history && activeVariable === "pr";
   const [arrows, setArrows] = useState(true);
   const [model, setModel] = useState("MIROC6");
   const [scenario, setScenario] = useState("ssp245");
@@ -52,7 +55,7 @@ function App() {
     ?? [], [history, product, period]);
   const comparable = !history && period && (
     catalog?.comparisons_by_variable?.[activeVariable]?.[activeModel]?.includes(period)
-    ?? (!isWind && (catalog?.comparisons_by_model?.[activeModel]?.includes(period)
+    ?? (activeVariable === "tas" && (catalog?.comparisons_by_model?.[activeModel]?.includes(period)
       ?? (activeModel === "MIROC6" && period === "monthly" && catalog?.comparison_available))));
   const other = comparable ? modelProducts.find(item => item.scenario.id !== product?.scenario.id) : undefined;
   const [showDifference, setShowDifference] = useState(false);
@@ -219,12 +222,15 @@ function App() {
   const units = history ? "°C" : difference?.units ?? product?.variable.units ?? "";
   const otherValue = otherSeries?.values.find(item => item.id === frame?.id)?.value;
   const selectedPilot = selected.lat === DEFAULT_LOCATION.lat && selected.lon === DEFAULT_LOCATION.lon;
-  const palette = history?.palette ?? difference?.palette ?? product?.render.palette ?? [];
-  const legend = history ? t.historyLegend : difference ? t.differenceOrder + " (" + units + ")" : isWind ? t.windLegend : t.legend;
+  const style = difference ?? product?.render;
+  const palette = history?.palette ?? (period === "monthly" ? style?.monthly_palette : undefined) ?? style?.palette ?? [];
+  const rainLegend = period === "annual" ? t.rainYearLegend : t.rainMonthLegend;
+  const legend = history ? t.historyLegend : difference ? t.differenceOrder + " (" + units + ")" : isRain ? rainLegend : isWind ? t.windLegend : t.legend;
   const legendTicks = difference || history ? palette.map(([value], index) => {
     const bound = index === 0 ? "≤" : index === palette.length - 1 ? "≥" : "";
     return bound + (value > 0 ? "+" : "") + value;
-  }) : isWind ? ["0", "3", "6", "9", "12", "≥15"] : ["≤−55", "−30", "−5", "20", "≥45"];
+  }) : isRain ? (period === "annual" ? ["0", "1000", "2000", "3000", "≥4000"] : ["0", "100", "200", "300", "≥400"])
+    : isWind ? ["0", "3", "6", "9", "12", "≥15"] : ["≤−55", "−30", "−5", "20", "≥45"];
   const map = frame && (product || history) ? {
     frameUrl: history ? API + "/history/frames/" + frame.id + ".png"
       : difference ? API + "/difference/frames/" + frame.id + ".png?" + differenceQuery
@@ -233,7 +239,7 @@ function App() {
       ...(isWind ? { arrows: String(arrows) } : {}),
     }),
     selected, outlines, onSelect: setSelected, onReady: ready,
-    cameraAction, region, label: history || difference ? legend : isWind ? t.windMapLabel : t.mapLabel,
+    cameraAction, region, label: history || difference || isRain ? legend : isWind ? t.windMapLabel : t.mapLabel,
   } : null;
 
   function movePoint(event: FormEvent<HTMLFormElement>) {
@@ -278,22 +284,32 @@ function App() {
           <button type="button" aria-pressed={evaluating} onClick={() => {
             setPlaying(false);
             setEvaluating(true);
-          }}>{evaluationCopy[language].tab}<span>1901–1994</span></button>
+          }}>{evaluationCopy[language].tab}<span>{evaluating && ocean ? "1961–1994" : "1901–1994"}</span></button>
         </div>
-        <span>{evaluating ? evaluationCopy[language].note : !product ? t.noProjection : history ? t.historyLabel + " · " + history.id : t.projectionNote}</span>
+        {evaluating && <div className="switch domain-switch" role="group" aria-label={t.domain}>
+          <button aria-pressed={!ocean} onClick={() => setOcean(false)}>{t.land}</button>
+          <button aria-pressed={ocean} onClick={() => setOcean(true)}>{t.sea}</button>
+        </div>}
+        <span>{evaluating ? ocean ? t.seaNote : evaluationCopy[language].note : !product ? t.noProjection : history ? t.historyLabel + " · " + history.id : t.projectionNote}</span>
       </div>}
       {evaluating ? <Suspense fallback={<p role="status">{t.loadingData}</p>}>
-        <Evaluation language={language} />
+        {ocean ? <Ocean language={language} /> : <Evaluation language={language} />}
       </Suspense> : <>
       <div className="page-heading">
-        <div><h1>{history ? t.historyTitle : isWind ? t.windTitle : t.title}</h1>
-          <p>{history ? t.historyIntro : isWind ? t.windIntro : period === "annual" ? t.annualIntro : t.intro}</p></div>
+        <div><h1>{history ? t.historyTitle : isRain ? t.rain : isWind ? t.windTitle : t.title}</h1>
+          <p>{history ? t.historyIntro : isRain ? period === "annual" ? t.rainAnnual : t.rainMonthly
+            : isWind ? t.windIntro : period === "annual" ? t.annualIntro : t.intro}</p></div>
         {product && !history && <div className="project-id">
           <span className="project-type">{t.projection}</span>
           {variables.length > 1 && <div className="switch variable-switch" role="group" aria-label={t.variable}>
             {variables.map(id => <button type="button" key={id}
               aria-pressed={id === activeVariable} onClick={() => selectVariable(id)}>
-              {id === "tas" ? t.temperature : t.wind}
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d={id === "tas" ? "M9 13V5a3 3 0 0 1 6 0v8a5 5 0 1 1-6 0M12 9v9m6-12h2m-2 4h1"
+                  : id === "pr" ? "M5 14a4 4 0 0 1 1-8 6 6 0 0 1 11 1 3.5 3.5 0 0 1 1 7M9 13l-2 5m6-3-2 6m6-8-2 5"
+                  : "M3 8h10a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-2-5M5 16h9a3 3 0 1 1-3 3"} />
+              </svg>{id === "tas" ? t.temperature : id === "pr" ? t.rain : t.wind}
             </button>)}
           </div>}
           {modelOptions.length > 1 && <label className="model-select">
@@ -354,7 +370,7 @@ function App() {
               ? <Suspense fallback={null}><Globe {...map} oblique={mode === "oblique"} onFailure={globeFailure} /></Suspense>
               : <CanvasMap {...map} onFailure={flatFailure} />}
             <div className="map-date"><strong>{frameLabel(frame.id)}</strong>
-              <span>{period === "annual" ? t.annualMean : frame.id.slice(0, 4)}</span></div>
+              <span>{period === "annual" ? isRain ? t.rainTotal : t.annualMean : frame.id.slice(0, 4)}</span></div>
             {mapState !== "ready" && <div className="map-message" role="status">
               {mapState === "loading" ? t.loading : t.flatUnavailable}
             </div>}
@@ -496,7 +512,7 @@ function App() {
             {difference ? <p className="native">{t.differenceNote} {isWind && t.windDifferenceNote}</p>
               : <div className="global-row"><span>{isWind ? t.windMean : product.spatial_support
               && product.spatial_support.coverage_fraction < 0.999999 ? t.globalCovered : t.global}</span>
-              <strong>{num(isWind ? frame.global_mean_mps : frame.global_mean_c)} <small>{units}</small></strong></div>}
+              <strong>{num(isRain ? frame.global_mean_mm : isWind ? frame.global_mean_mps : frame.global_mean_c)} <small>{units}</small></strong></div>}
             <h2>{t.dataset}</h2>
             <dl className="facts">
               <div><dt>{t.model}</dt><dd>{product.model.id}</dd></div>
@@ -515,7 +531,7 @@ function App() {
                   style: "percent", maximumFractionDigits: 3,
                 }).format(product.spatial_support.coverage_fraction)}</dd></div>}
               </dl>
-              <p>{t.method} {isWind ? t.windMethod : period === "annual" && t.annualMethod}</p>
+              <p>{t.method} {isRain ? t.rainMethod : isWind ? t.windMethod : period === "annual" && t.annualMethod}</p>
               <a href={product.sources.cmip6.documentation} target="_blank" rel="noreferrer">{t.literature} ↗</a>
               <a href={API + "/manifest?" + new URLSearchParams({
                 scenario: product.scenario.id, model: product.model.id, variable: activeVariable,

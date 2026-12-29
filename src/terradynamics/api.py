@@ -18,7 +18,7 @@ from .assets import (DEFAULT_MODEL, DEFAULT_SCENARIO, DEFAULT_VARIABLE, PRODUCT_
                      Model, Period, Scenario, Variable, product_keys)
 from .product import PilotProduct, frame_filename
 from .history import History, YEARS
-from .difference import PALETTES, UNITS, difference_png, difference_series, matched_frames
+from .difference import PALETTES, PR_MONTHLY, UNITS, difference_png, difference_series, matched_frames
 
 log = logging.getLogger(__name__)
 
@@ -104,7 +104,8 @@ def create_app(data_root: Path, web_root: Path):
             "comparison_available": "monthly" in app.state.comparisons[DEFAULT_VARIABLE].get(DEFAULT_MODEL, []),
             "comparisons_by_model": app.state.comparisons[DEFAULT_VARIABLE],
             "comparisons_by_variable": app.state.comparisons,
-            "difference_styles": {variable: {"palette": palette, "units": UNITS[variable]}
+            "difference_styles": {variable: {"palette": palette, "units": UNITS[variable],
+                                             **({"monthly_palette": PR_MONTHLY} if variable == "pr" else {})}
                                   for variable, palette in PALETTES.items()},
         }
 
@@ -187,8 +188,8 @@ def create_app(data_root: Path, web_root: Path):
     def manifest(scenario: Scenario = DEFAULT_SCENARIO, model: Model = DEFAULT_MODEL,
                  variable: Variable = DEFAULT_VARIABLE):
         filename = f"terradynamics-{model.lower()}-{scenario}-manifest.json"
-        if variable == "wind":
-            filename = f"terradynamics-{model.lower()}-{scenario}-wind-manifest.json"
+        if variable != "tas":
+            filename = f"terradynamics-{model.lower()}-{scenario}-{variable}-manifest.json"
         return FileResponse(product(model, scenario, variable).path / "manifest.json",
                             media_type="application/json", filename=filename)
 

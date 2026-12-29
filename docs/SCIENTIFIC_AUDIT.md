@@ -1,5 +1,7 @@
 # TerraDynamics scientific and product audit
 
+**29 December 2026 follow-up.** The [precipitation and ocean record](../experiments/WATER.md) documents numerical checks for item 19 and a separate comparison against HadSST4. The next tests should compare historical precipitation against observations and quantify the sensitivity of marine slopes to model members and observational uncertainty. The original findings below retain their audit scope.
+
 ## Scope and verdict
 
 The audit starts at commit `828e6be` and includes the subsequent history extension. The review covers the Python ingestion and rendering paths, local API, browser, test workflow, source inventory, registry and coastal feasibility records. The [numerical record](../experiments/HISTORY.md) reports the new checks. Evidence for the coastal and reduced-model experiments comes from existing records.

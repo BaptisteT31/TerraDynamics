@@ -2,6 +2,16 @@
 
 A registry entry is scoped to an adapter, a version, a product and a validation level.
 
+### Marine temperature and precipitation
+
+The [water record](../experiments/WATER.md) covers MIROC6 and MPI-ESM1-2-LR, r1i1p1f1 gn. [Protocol 4](OCEAN_PROTOCOL.md) and its [snapshot](../apps/web/src/ocean.json) describe the historical marine sample.
+
+| Evidence | ScenarioMIP Amon pr, 2015–2100 | Historical Omon tos, 1961–1994 |
+|---|---|---|
+| Numerical verification | All four native-grid products match independent Gregorian time integration. Annual sums and the 2100 monthly fields agree. | Calendar and grid identity, constant preservation and climatology closure passed. Suspect polygons and affected targets are excluded. Synthetic tests include the antimeridian and missing months. |
+| External comparison | Pending historical observation comparison. | Compared against the HadSST.4.2.0.0 median for five regions under two sampling rules. Equatorial Pacific scores withheld for insufficient coverage under both rules. |
+| Use-case validation | Open for all applications, including extremes and flood impacts. | Open. One realization per model and only a subset of the ocean. No validation of local forecasts or projections. |
+
 ### Historical land air temperature · protocol 1
 
 The [evaluation record](../experiments/LAND_EVALUATION.md) covers CMIP6 historical MIROC6 and MPI-ESM1-2-LR r1i1p1f1 gn. Monthly 2 m temperatures and land fractions yield regional anomalies on fixed 5° samples relative to 1995–2014. See the [protocol](HINDCAST_PROTOCOL.md) and [snapshot](../apps/web/src/evaluation.json) for domains, windows, terms and source identities.
@@ -9,7 +19,7 @@ The [evaluation record](../experiments/LAND_EVALUATION.md) covers CMIP6 historic
 | Evidence | Status and scope |
 |---|---|
 | Numerical verification | Passed on the pinned inputs for calendars, reference closure, four branch boundaries and alternative annual aggregation. Synthetic tests exercise masking, spatial overlap, trend recovery and failed branch checks. |
-| External comparison | Completed against the station-based CRUTEM.5.2.0.0 analysis on 16 of 28 selections. Twelve insufficient samples remain unavailable. A second observation product and ocean diagnostics are pending. |
+| External comparison | Completed against the station-based CRUTEM.5.2.0.0 analysis on 16 of 28 selections. Twelve insufficient samples remain unavailable. Follow-ups are documented in protocols 2 and 4. |
 | Use-case validation | Open. No calibration or model ranking. No claim for forecast skill, absolute temperatures, local decisions, wind, marine or coastal impacts. |
 
 ### Reference and sample sensitivity · protocol 2

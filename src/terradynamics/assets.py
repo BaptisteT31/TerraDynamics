@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 Scenario = Literal["ssp245", "ssp585"]
 Model = Literal["MIROC6", "MPI-ESM1-2-LR"]
 Period = Literal["annual", "monthly"]
-Variable = Literal["tas", "wind"]
+Variable = Literal["tas", "wind", "pr"]
 DEFAULT_MODEL = "MIROC6"
 DEFAULT_SCENARIO = "ssp245"
 DEFAULT_VARIABLE = "tas"
@@ -23,8 +23,8 @@ MODELS = {
     "MPI-ESM1-2-LR": "https://doi.org/10.1029/2018MS001400",
 }
 
-COMPONENTS = {"tas": ("tas",), "wind": ("uas", "vas")}
-PRODUCT_MODELS = {"tas": tuple(MODELS), "wind": (DEFAULT_MODEL,)}
+COMPONENTS = {"tas": ("tas",), "pr": ("pr",), "wind": ("uas", "vas")}
+PRODUCT_MODELS = {"tas": tuple(MODELS), "pr": tuple(MODELS), "wind": (DEFAULT_MODEL,)}
 
 
 def product_keys(scenario=None, model=None, variable=None):

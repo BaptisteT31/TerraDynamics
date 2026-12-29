@@ -86,7 +86,14 @@ p, h1, h2, h3 { margin: 0; }
 .project-type { font-size: 12px; color: #bfcbd8; }
 .scenario-code { background: #1d3440; color: #afe0dd; padding: 6px 10px; border: 1px solid #395968; border-radius: 6px; font-size: 12px; font-weight: 700; }
 .scenario-switch button { font-variant-numeric: tabular-nums; }
+.variable-switch button { display: flex; align-items: center; gap: 5px; }
+.variable-switch svg { width: 16px; height: 16px; }
 .variable-switch button[aria-pressed="true"] { background: #254451; color: #b6e8e4; }
+@media (max-width: 480px) {
+  .variable-switch { width: 100%; }
+  .variable-switch button { flex: auto; justify-content: center; font-size: 11px; padding-inline: 3px; }
+  .variable-switch svg { width: 13px; }
+}
 .scenario-switch button[aria-pressed="true"] { background: #22434b; color: #b6e8e4; }
 .notice { padding: 25px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; }
 .workspace-grid { display: grid; grid-template-columns: minmax(0, 1fr) 315px; gap: 18px; align-items: start; }
@@ -111,7 +118,8 @@ p, h1, h2, h3 { margin: 0; }
 .cesium-host .cesium-viewer-bottom { opacity: 0.85; left: auto; right: 15px; bottom: 8px; }
 .cesium-host .cesium-credit-logoContainer a { color: #b7c6d6; font-size: 10px; text-decoration: none; }
 .cesium-widget-credits { bottom: 1px; }
-.map-date { position: absolute; top: 20px; left: 20px; display: grid; gap: 3px; pointer-events: none; text-shadow: 1px 2px 6px #081016; }
+.map-date { position: absolute; top: 16px; left: 16px; display: grid; gap: 3px; pointer-events: none;
+  background: #0c1829e0; padding: 8px 12px; border: 1px solid #acdcff38; border-radius: 9px; }
 .map-date strong { text-transform: capitalize; color: #edf2f7; font-size: 23px; font-weight: 600; letter-spacing: -0.03em; }
 .map-date span { color: #a9bacb; font-size: 12px; font-variant-numeric: tabular-nums; }
 .map-controls { display: grid; gap: 4px; position: absolute; right: 16px; top: 17px; }

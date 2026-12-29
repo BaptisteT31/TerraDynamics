@@ -10,6 +10,10 @@ The [reference and coverage study](experiments/REFERENCE_SENSITIVITY.md) adds Ha
 
 **Historical ensembles** show [five realizations per model](experiments/HISTORICAL_MEMBERS.md). In Evaluation, click a trend dot or choose a run to inspect its annual values. The shaded band spans the five runs each year. It does not represent a confidence interval. All results are bundled for offline use.
 
+**Precipitation** adds annual totals for 2015–2100 and monthly totals in 2100, in millimetres of water equivalent. Select either model and switch between scenario totals and signed differences. These are projections. The [numerical verification](experiments/WATER.md) checks accumulation against the input fluxes.
+
+**Ocean evaluation** compares one historical run per model with HadSST4 ship and buoy measurements for 1961–1994. Switch between matched months and complete records to inspect the effect of spatial sampling. The [marine comparison](experiments/WATER.md#historical-sea-surface-temperature) includes coverage failures and a downloadable record. No additional downloads are required to view it.
+
 ## Run locally
 
 Use Python 3.13 and Node 24, with Chrome installed for optional browser tests. Clone the repository and run the following in PowerShell from the project root.
@@ -28,11 +32,11 @@ npm run --prefix apps/web build
 
 After setup on Windows, double-click [Lancer-TerraDynamics.bat](Lancer-TerraDynamics.bat) to start the server and open the default browser. The launcher reuses a ready instance.
 
-Open [the local explorer](http://127.0.0.1:8765/). The asset command checks pinned sizes and hashes and reads existing files from `.scratch/` when available. Fresh acquisition transfers around 281 MB for the six prepared temperature and wind products, in addition to the package installations. Once prepared, the explorer runs from local files, including its 3D base assets and coastlines.
+Open [the local explorer](http://127.0.0.1:8765/). The asset command checks pinned sizes and hashes and reads existing files from `.scratch/` when available. Fresh acquisition transfers around 631 MB for the ten temperature, precipitation and wind products, in addition to the package installations. Once prepared, the explorer runs from local files, including its 3D base assets and coastlines.
 
 The map toolbar switches between the 3D globe, the 2D reference map and the oblique perspective. Choose a regional framing with the region selector, and drag a zoomed 2D map to pan. All three views use the same local [Natural Earth 1:50m display coastline](experiments/ATLAS_VIEWS.md).
 
-For an offline point query, use `terra point 46.16 -1.22 --model MPI-ESM1-2-LR --scenario ssp585 --period annual` in the environment. Limit acquisition or preparation with `--model MIROC6` or `--model MPI-ESM1-2-LR`, `--scenario ssp245` or `--scenario ssp585`, and `--variable tas` or `--variable wind`. Existing monthly MIROC6 products remain readable. The server loads a snapshot of the active revisions at startup. Restart it after rebuilding a revision.
+For an offline point query, use `terra point 46.16 -1.22 --model MPI-ESM1-2-LR --scenario ssp585 --period annual` in the environment. Limit acquisition or preparation with `--model MIROC6` or `--model MPI-ESM1-2-LR`, `--scenario ssp245` or `--scenario ssp585`, and `--variable tas`, `--variable pr` or `--variable wind`. Existing monthly MIROC6 products remain readable. The server loads a snapshot of the active revisions at startup. Restart it after rebuilding a revision.
 
 ## Point series exports
 
@@ -52,6 +56,8 @@ The point inspector downloads a CSV per displayed scenario. The export includes 
 - [Project vision](docs/PROJECT_VISION.md), [performance budget](docs/PERFORMANCE_BUDGET.md), [risk register](docs/RISK_REGISTER.md) and [design system](docs/DESIGN_SYSTEM.md)
 
 ## Licence and source attribution
+
+HadSST.4.2.0.0 data were obtained from [the Met Office](https://www.metoffice.gov.uk/hadobs/hadsst4/) on 29 December 2026 and are © British Crown Copyright, Met Office 2026, provided under an [Open Government Licence](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). [Kennedy et al. (2019)](https://doi.org/10.1029/2018JD029867) and [Sandford and Rayner (2026)](https://doi.org/10.1002/joc.70388). The [derived ocean comparison](apps/web/src/ocean.json) incorporates the same historical CMIP6 simulations cited below and is distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 CRUTEM.5.2.0.0 data were obtained from [the Met Office](https://www.metoffice.gov.uk/hadobs/crutem5/) on 29 December 2026 and are © British Crown Copyright, Met Office 2026, provided under an [Open Government License](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). [Osborn et al. (2021)](https://doi.org/10.1029/2019JD032352). The bundled [comparison](apps/web/src/evaluation.json) derives regional anomalies and diagnostics from CRUTEM5, [MIROC6](https://doi.org/10.22033/ESGF/CMIP6.5603) and [MPI-ESM1.2-LR](https://doi.org/10.22033/ESGF/CMIP6.6595). Its derived data are distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 

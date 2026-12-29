@@ -16,11 +16,13 @@ from . import __version__
 from .assets import (DEFAULT_MODEL, DEFAULT_SCENARIO, DEFAULT_VARIABLE, MODELS, SCENARIOS,
                      sha256, source_prefix, verified_sources)
 from .climate import ANNUAL_IDS, MONTHLY_IDS, NativeGrid, read_temperature
+from . import precipitation
 from .wind import (ARROW_LATITUDE_LIMIT, ARROW_MIN_MAGNITUDE, WIND_SCALE,
                    direction_from, draw_arrows, read_wind)
 
 RECIPE = "native-cell-monthly-and-annual-2015-4"
 WIND_RECIPE = "native-monthly-vector-1"
+PR_RECIPE = "native-water-equivalent-2015-2100-1"
 WIDTH, HEIGHT = 1024, 512
 SCALE = [
     (-55, "#293a87"), (-40, "#305ec7"), (-25, "#318bc9"),
@@ -83,14 +85,15 @@ def render_frame(grid, values, palette, offset):
 
 def render_frames(staging, grid, fields, frames, variable, vectors, palette):
     wind = variable == "wind"
-    offset = 0 if wind else 273.15
+    offset = 273.15 if variable == "tas" else 0
     for index, (frame, field) in enumerate(zip(frames, fields, strict=True)):
-        image = render_frame(grid, field, palette, offset)
+        scale = precipitation.MONTH_SCALE if variable == "pr" and frame_period(frame) == "monthly" else palette
+        image = render_frame(grid, field, scale, offset)
         name = frame_filename(frame["id"], variable)
         image.save(staging / name, optimize=True)
         average = grid.area_mean(field)
         frame["image"] = name
-        frame["global_mean_mps" if wind else "global_mean_c"] = (
+        frame[{"wind": "global_mean_mps", "tas": "global_mean_c", "pr": "global_mean_mm"}[variable]] = (
             None if average is None else round(average - offset, 2)
         )
         if wind:
@@ -104,7 +107,7 @@ def build_product(cache, data_root, scenario=DEFAULT_SCENARIO, model=DEFAULT_MOD
                   variable=DEFAULT_VARIABLE):
     assets = verified_sources(cache, scenario, model, variable)
     wind = variable == "wind"
-    recipe = WIND_RECIPE if wind else RECIPE
+    recipe = {"wind": WIND_RECIPE, "tas": RECIPE, "pr": PR_RECIPE}[variable]
     software = {"terradynamics": __version__}
     software.update({name: version(name) for name in ("numpy", "cftime", "numcodecs", "Pillow")})
     digest = hashlib.sha256(json_bytes([recipe, software, assets])).hexdigest()
@@ -123,6 +126,14 @@ def build_product(cache, data_root, scenario=DEFAULT_SCENARIO, model=DEFAULT_MOD
                              "calendar": calendar, "frequencies": ["monthly"],
                              "components": ["uas", "vas"],
                              "statistic": "magnitude of monthly mean wind components"}
+        elif variable == "pr":
+            grid, values, frames, source, calendar = precipitation.read_precipitation(cache, scenario, model)
+            vectors = None
+            arrays = {"pr": values}
+            palette = precipitation.SCALE
+            variable_info = {"id": "pr", "height_m": None, "units": "mm", "source_units": "kg m-2 s-1",
+                             "calendar": calendar, "frequencies": ["annual", "monthly"],
+                             "statistic": "total precipitation water equivalent over each interval"}
         else:
             grid, values, frames, source, calendar = read_temperature(cache, scenario, model)
             vectors = None
@@ -172,7 +183,7 @@ def build_product(cache, data_root, scenario=DEFAULT_SCENARIO, model=DEFAULT_MOD
                     "cmip6": {
                         "licence": source_licence(source),
                         "tracking_id": source["tracking_id"],
-                        "version": assets[f"{source_prefix(scenario, model, 'uas' if wind else 'tas')}-meta.json"]["url"].split("/")[-2],
+                        "version": assets[f"{source_prefix(scenario, model, 'uas' if wind else variable)}-meta.json"]["url"].split("/")[-2],
                         "documentation": MODELS[model],
                         "further_information": source.get("further_info_url"),
                         "access": "https://registry.opendata.aws/cmip6/",
@@ -202,6 +213,11 @@ def build_product(cache, data_root, scenario=DEFAULT_SCENARIO, model=DEFAULT_MOD
                     "latitude_limit": ARROW_LATITUDE_LIMIT,
                     "minimum_magnitude_mps": ARROW_MIN_MAGNITUDE,
                 }
+            elif variable == "pr":
+                manifest["render"]["monthly_palette"] = precipitation.MONTH_SCALE
+                manifest["accumulation_method"] = (
+                    "Monthly mean flux times CF duration in seconds. Sum 12 complete months for annual mm. "
+                    "One kg per square metre is one mm of water equivalent.")
             else:
                 manifest["annual_mean_method"] = "weight native monthly means by the duration of their CF time bounds"
             (staging / "manifest.json").write_bytes(json_bytes(manifest))
@@ -242,7 +258,10 @@ class PilotProduct:
         frames = manifest["frames"]
         schema = manifest["schema_version"]
         wind = variable == "wind"
-        legacy = schema == 1 and model == DEFAULT_MODEL and not wind
+        legacy = schema == 1 and model == DEFAULT_MODEL and variable == "tas"
+        if variable == "pr" and (schema != 3 or manifest["recipe"] != PR_RECIPE
+                                 or manifest["variable"]["units"] != "mm"):
+            raise ValueError("Invalid precipitation product")
         annual_ids = ANNUAL_IDS[-31:] if schema == 2 else ANNUAL_IDS
         expected = MONTHLY_IDS if legacy or wind else annual_ids + MONTHLY_IDS
         if tuple(item["id"] for item in frames) != expected:
@@ -275,7 +294,7 @@ class PilotProduct:
             components = (arrays["uas"], arrays["vas"]) if wind else None
             if components and any(component.shape != shape for component in components):
                 raise ValueError("Wind component dimensions do not match the prepared grid")
-            values = np.hypot(*components) if components else arrays["tas"]
+            values = np.hypot(*components) if components else arrays[variable]
         if values.shape != shape:
             raise ValueError("Grid dimensions do not match the prepared product")
         return cls(path, manifest, grid, values, components)
@@ -313,7 +332,7 @@ class PilotProduct:
             if self.components is not None:
                 components = tuple(component[:, row, col] for component in self.components)
         wind = self.manifest["variable"]["id"] == "wind"
-        offset = 0 if wind else 273.15
+        offset = 273.15 if self.manifest["variable"]["id"] == "tas" else 0
         points = []
         for index, (frame, value) in enumerate(zip(self.manifest["frames"], values, strict=True)):
             if frame_period(frame) != period:

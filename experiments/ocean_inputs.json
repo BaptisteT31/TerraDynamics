@@ -1,0 +1,197 @@
+{
+  "MIROC6-areacello-data-0.bin": {
+    "bytes": 54497,
+    "sha256": "4e089f3a6c8add2fec691e3496e5bdaaaa80fc55bba42125fd14a1af95c2736c",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MIROC/MIROC6/historical/r1i1p1f1/Ofx/areacello/gn/v20190311/areacello/0.0"
+  },
+  "MIROC6-areacello-latitude.bin": {
+    "bytes": 25043,
+    "sha256": "2cbf5d96473844ed7805562c054e646bc402188f044e8ed212a57ac73a1eae5f",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MIROC/MIROC6/historical/r1i1p1f1/Ofx/areacello/gn/v20190311/latitude/0.0"
+  },
+  "MIROC6-areacello-longitude.bin": {
+    "bytes": 46201,
+    "sha256": "7304910bc416fbe24ededa87d5f3f9b8a489e8f9b35bf2b6e6250e25042236c5",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MIROC/MIROC6/historical/r1i1p1f1/Ofx/areacello/gn/v20190311/longitude/0.0"
+  },
+  "MIROC6-areacello-meta.json": {
+    "bytes": 11435,
+    "sha256": "f27f6503f7e15929c114d757c25efb8a8dfb4c697dcc2d199067c59d293ccdf4",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MIROC/MIROC6/historical/r1i1p1f1/Ofx/areacello/gn/v20190311/.zmetadata"
+  },
+  "MIROC6-areacello-vertices_latitude.bin": {
+    "bytes": 95434,
+    "sha256": "a5b062d16711d21de2cc4142d1fee7345bdab05ef24f4140b89d72c1572b591d",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MIROC/MIROC6/historical/r1i1p1f1/Ofx/areacello/gn/v20190311/vertices_latitude/0.0.0"
+  },
+  "MIROC6-areacello-vertices_longitude.bin": {
+    "bytes": 192887,
+    "sha256": "45016a16f250b4164dca37ac14d13bc28af9bd248ab8986b094cff5a84cba9b8",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MIROC/MIROC6/historical/r1i1p1f1/Ofx/areacello/gn/v20190311/vertices_longitude/0.0.0"
+  },
+  "MIROC6-tos-data-0.bin": {
+    "bytes": 58126549,
+    "sha256": "1503a0dd79015f8049b250a791b7f16021b1915fec96732f9e32964070deed5e",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MIROC/MIROC6/historical/r1i1p1f1/Omon/tos/gn/v20181212/tos/0.0.0"
+  },
+  "MIROC6-tos-data-2.bin": {
+    "bytes": 58088342,
+    "sha256": "a2984542ef10b9c41df23ce0b5a80fb1aaf0bf2501e4880b41ce157b5036b225",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MIROC/MIROC6/historical/r1i1p1f1/Omon/tos/gn/v20181212/tos/2.0.0"
+  },
+  "MIROC6-tos-data-3.bin": {
+    "bytes": 58133093,
+    "sha256": "b3167337e97449b9200507854ae3462295f9b76724f382c839387756c7b39cf1",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MIROC/MIROC6/historical/r1i1p1f1/Omon/tos/gn/v20181212/tos/3.0.0"
+  },
+  "MIROC6-tos-data-4.bin": {
+    "bytes": 58123432,
+    "sha256": "6edd0c6ab98cc8f9460922eae333e6ea04ba339785ce0aba8397ee74b7b3c7a4",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MIROC/MIROC6/historical/r1i1p1f1/Omon/tos/gn/v20181212/tos/4.0.0"
+  },
+  "MIROC6-tos-data-5.bin": {
+    "bytes": 58147330,
+    "sha256": "1fb70364c3202d1305e63d7adad4dad1da6b5aae64e58d82da51055a1464c5d3",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MIROC/MIROC6/historical/r1i1p1f1/Omon/tos/gn/v20181212/tos/5.0.0"
+  },
+  "MIROC6-tos-data-6.bin": {
+    "bytes": 20458705,
+    "sha256": "cba07049f7d992e1f4dee80b534f3c6effa28017e9ef7a8a9967e06d24fab15b",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MIROC/MIROC6/historical/r1i1p1f1/Omon/tos/gn/v20181212/tos/6.0.0"
+  },
+  "MIROC6-tos-data.bin": {
+    "bytes": 58108441,
+    "sha256": "73d29f52bc1f02b8c9d299b4664e2aea7f781eb41d8f52b66b63013a7fb2db16",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MIROC/MIROC6/historical/r1i1p1f1/Omon/tos/gn/v20181212/tos/1.0.0"
+  },
+  "MIROC6-tos-latitude.bin": {
+    "bytes": 25043,
+    "sha256": "2cbf5d96473844ed7805562c054e646bc402188f044e8ed212a57ac73a1eae5f",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MIROC/MIROC6/historical/r1i1p1f1/Omon/tos/gn/v20181212/latitude/0.0"
+  },
+  "MIROC6-tos-longitude.bin": {
+    "bytes": 46201,
+    "sha256": "7304910bc416fbe24ededa87d5f3f9b8a489e8f9b35bf2b6e6250e25042236c5",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MIROC/MIROC6/historical/r1i1p1f1/Omon/tos/gn/v20181212/longitude/0.0"
+  },
+  "MIROC6-tos-meta.json": {
+    "bytes": 13097,
+    "sha256": "5c4bbf8774054363f7292c1f94daba5da888c9a6732f8d893a5cb1256a25313d",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MIROC/MIROC6/historical/r1i1p1f1/Omon/tos/gn/v20181212/.zmetadata"
+  },
+  "MIROC6-tos-time.bin": {
+    "bytes": 2506,
+    "sha256": "2733a29fd162aeee87c97ac1623fb44bb193a844b0e2463900a45b57b4b4f554",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MIROC/MIROC6/historical/r1i1p1f1/Omon/tos/gn/v20181212/time/0"
+  },
+  "MIROC6-tos-time_bnds.bin": {
+    "bytes": 5026,
+    "sha256": "e9caf41e41d9b42075e27dce22fbf39f1d52e0bd694383470b9b0e8f94fcbab5",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MIROC/MIROC6/historical/r1i1p1f1/Omon/tos/gn/v20181212/time_bnds/0.0"
+  },
+  "MIROC6-tos-vertices_latitude.bin": {
+    "bytes": 95434,
+    "sha256": "a5b062d16711d21de2cc4142d1fee7345bdab05ef24f4140b89d72c1572b591d",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MIROC/MIROC6/historical/r1i1p1f1/Omon/tos/gn/v20181212/vertices_latitude/0.0.0"
+  },
+  "MIROC6-tos-vertices_longitude.bin": {
+    "bytes": 192887,
+    "sha256": "45016a16f250b4164dca37ac14d13bc28af9bd248ab8986b094cff5a84cba9b8",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MIROC/MIROC6/historical/r1i1p1f1/Omon/tos/gn/v20181212/vertices_longitude/0.0.0"
+  },
+  "MPI-ESM1-2-LR-areacello-data-0.bin": {
+    "bytes": 116856,
+    "sha256": "bea0af0d536ae6cbd78466523adec3f45caff0aedae170ce5fc106a262596354",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MPI-M/MPI-ESM1-2-LR/historical/r1i1p1f1/Ofx/areacello/gn/v20190710/areacello/0.0"
+  },
+  "MPI-ESM1-2-LR-areacello-latitude.bin": {
+    "bytes": 354698,
+    "sha256": "bca67f5b5ea2dd16669be46816afa836f28127045d58ceea1d13da4004640869",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MPI-M/MPI-ESM1-2-LR/historical/r1i1p1f1/Ofx/areacello/gn/v20190710/latitude/0.0"
+  },
+  "MPI-ESM1-2-LR-areacello-longitude.bin": {
+    "bytes": 350889,
+    "sha256": "f32a892ce999048da06414aeea8cab0deb90813afd09e50377b36050490ff336",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MPI-M/MPI-ESM1-2-LR/historical/r1i1p1f1/Ofx/areacello/gn/v20190710/longitude/0.0"
+  },
+  "MPI-ESM1-2-LR-areacello-meta.json": {
+    "bytes": 10226,
+    "sha256": "ffd79b2922000c7a27d78bf31038a83b9df99faaa4a43bc6ab65b416a309502d",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MPI-M/MPI-ESM1-2-LR/historical/r1i1p1f1/Ofx/areacello/gn/v20190710/.zmetadata"
+  },
+  "MPI-ESM1-2-LR-areacello-vertices_latitude.bin": {
+    "bytes": 1392203,
+    "sha256": "55a2ef982f6166a2a6b89daa54847484b9dc51b8a2b1d5c69429c33b40d90219",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MPI-M/MPI-ESM1-2-LR/historical/r1i1p1f1/Ofx/areacello/gn/v20190710/vertices_latitude/0.0.0"
+  },
+  "MPI-ESM1-2-LR-areacello-vertices_longitude.bin": {
+    "bytes": 1390858,
+    "sha256": "4fcef7610a884bf8d37c1d868c73c6eba8692a6f433cc1710d5a3c8a05a7752c",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MPI-M/MPI-ESM1-2-LR/historical/r1i1p1f1/Ofx/areacello/gn/v20190710/vertices_longitude/0.0.0"
+  },
+  "MPI-ESM1-2-LR-tos-data-0.bin": {
+    "bytes": 51104846,
+    "sha256": "3d44a2f9016e9f90d818dc38be5bd3c9fe708d410692164d790eea5579189e7a",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MPI-M/MPI-ESM1-2-LR/historical/r1i1p1f1/Omon/tos/gn/v20190710/tos/0.0.0"
+  },
+  "MPI-ESM1-2-LR-tos-data-2.bin": {
+    "bytes": 51178410,
+    "sha256": "c469d693a1a1bd76b22e062c327b1673aac41f586f8456d32489a0e169cd3899",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MPI-M/MPI-ESM1-2-LR/historical/r1i1p1f1/Omon/tos/gn/v20190710/tos/2.0.0"
+  },
+  "MPI-ESM1-2-LR-tos-data-3.bin": {
+    "bytes": 51205372,
+    "sha256": "63e5b4712798b9a4e780589f30a11a8385ce9f6bcec37c920de62102997e0821",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MPI-M/MPI-ESM1-2-LR/historical/r1i1p1f1/Omon/tos/gn/v20190710/tos/3.0.0"
+  },
+  "MPI-ESM1-2-LR-tos-data-4.bin": {
+    "bytes": 50678663,
+    "sha256": "ee6422021715afaf20f6ae938c856d2c031df9da7cbfd0d26684bd6fd7336ccb",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MPI-M/MPI-ESM1-2-LR/historical/r1i1p1f1/Omon/tos/gn/v20190710/tos/4.0.0"
+  },
+  "MPI-ESM1-2-LR-tos-data.bin": {
+    "bytes": 51086510,
+    "sha256": "387cd86d9986bcf5be02705d32e81be65c4ccbb64d23680c3c35ecc76f758fbe",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MPI-M/MPI-ESM1-2-LR/historical/r1i1p1f1/Omon/tos/gn/v20190710/tos/1.0.0"
+  },
+  "MPI-ESM1-2-LR-tos-latitude.bin": {
+    "bytes": 354698,
+    "sha256": "bca67f5b5ea2dd16669be46816afa836f28127045d58ceea1d13da4004640869",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MPI-M/MPI-ESM1-2-LR/historical/r1i1p1f1/Omon/tos/gn/v20190710/latitude/0.0"
+  },
+  "MPI-ESM1-2-LR-tos-longitude.bin": {
+    "bytes": 350889,
+    "sha256": "f32a892ce999048da06414aeea8cab0deb90813afd09e50377b36050490ff336",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MPI-M/MPI-ESM1-2-LR/historical/r1i1p1f1/Omon/tos/gn/v20190710/longitude/0.0"
+  },
+  "MPI-ESM1-2-LR-tos-meta.json": {
+    "bytes": 12799,
+    "sha256": "3c388744a2a06a22582d1d87073af557818cbb750798ca9aa4362d3114640a50",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MPI-M/MPI-ESM1-2-LR/historical/r1i1p1f1/Omon/tos/gn/v20190710/.zmetadata"
+  },
+  "MPI-ESM1-2-LR-tos-time.bin": {
+    "bytes": 2506,
+    "sha256": "2733a29fd162aeee87c97ac1623fb44bb193a844b0e2463900a45b57b4b4f554",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MPI-M/MPI-ESM1-2-LR/historical/r1i1p1f1/Omon/tos/gn/v20190710/time/0"
+  },
+  "MPI-ESM1-2-LR-tos-time_bnds.bin": {
+    "bytes": 5026,
+    "sha256": "e9caf41e41d9b42075e27dce22fbf39f1d52e0bd694383470b9b0e8f94fcbab5",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MPI-M/MPI-ESM1-2-LR/historical/r1i1p1f1/Omon/tos/gn/v20190710/time_bnds/0.0"
+  },
+  "MPI-ESM1-2-LR-tos-vertices_latitude.bin": {
+    "bytes": 1392203,
+    "sha256": "55a2ef982f6166a2a6b89daa54847484b9dc51b8a2b1d5c69429c33b40d90219",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MPI-M/MPI-ESM1-2-LR/historical/r1i1p1f1/Omon/tos/gn/v20190710/vertices_latitude/0.0.0"
+  },
+  "MPI-ESM1-2-LR-tos-vertices_longitude.bin": {
+    "bytes": 1390858,
+    "sha256": "4fcef7610a884bf8d37c1d868c73c6eba8692a6f433cc1710d5a3c8a05a7752c",
+    "url": "https://cmip6-pds.s3.amazonaws.com/CMIP6/CMIP/MPI-M/MPI-ESM1-2-LR/historical/r1i1p1f1/Omon/tos/gn/v20190710/vertices_longitude/0.0.0"
+  },
+  "hadsst.nc": {
+    "bytes": 9034699,
+    "sha256": "5c45a3a02299af1a2dd3021ae5d65d5c23b4a829da2f2ae3a62fddf0e18dc562",
+    "url": "https://www.metoffice.gov.uk/hadobs/hadsst4/data/data/HadSST.4.2.0.0_median.nc"
+  }
+}

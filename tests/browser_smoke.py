@@ -73,6 +73,28 @@ def check_evaluation(page, screenshots):
     page.screenshot(path=screenshots / "evaluation-mobile.png", full_page=True)
     page.set_viewport_size({"width": 1430, "height": 922})
     page.get_by_role("button", name="FR", exact=True).click()
+    page.get_by_role("button", name="Surface de l’océan", exact=True).click()
+    coverage = page.locator(".ocean .eval-coverage")
+    expect(coverage).to_contain_text("577 / 862")
+    page.screenshot(path=screenshots / "ocean.png", full_page=True)
+    page.get_by_role("button", name="Séries complètes").click()
+    expect(coverage).to_contain_text("344 / 862")
+    zone = page.get_by_label("Zone océanique")
+    zone.select_option("equatorialPacific")
+    expect(page.locator(".ocean")).to_contain_text("Couverture insuffisante")
+    expect(page.locator(".ocean .eval-table")).to_have_count(0)
+    zone.select_option("northAtlantic")
+    with page.expect_download() as downloaded:
+        page.get_by_role("button", name=re.compile("Exporter la sélection")).click()
+    export = json.loads(downloaded.value.path().read_text(encoding="utf-8"))
+    report, = export["reports"]
+    assert report["strict"] and report["region"] == "northAtlantic"
+    assert len(report["metrics"]["HadSST4"]["annual"]) == 34 and len(export["inputs"]) == 39
+    page.set_viewport_size({"width": 360, "height": 780})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.screenshot(path=screenshots / "ocean-mobile.png", full_page=True)
+    page.set_viewport_size({"width": 1430, "height": 922})
+    page.get_by_role("button", name="Air sur les terres", exact=True).click()
 
 
 def smoke(browser, base_url, screenshots, use_globe):
@@ -262,6 +284,27 @@ def smoke(browser, base_url, screenshots, use_globe):
         assert manifest["scenario"]["id"] == "ssp585"
     page.get_by_text("Données et méthode", exact=True).click()
     page.screenshot(path=screenshots / "explorer-flat.png", animations="disabled")
+    rain = page.get_by_role("button", name="Précipitations", exact=True)
+    if rain.count():
+        rain.click()
+        expect(page.locator(".measurement")).to_contain_text("mm")
+        expect(page.locator(".legend")).to_contain_text("mm")
+        expect(page.locator(".map-message")).to_have_count(0)
+        expect(page.get_by_role("button", name="juillet 2100")).to_have_attribute("aria-current", "date")
+        page.screenshot(path=screenshots / "precipitation.png", animations="disabled", full_page=True)
+        page.get_by_role("button", name="Annuel", exact=True).click()
+        expect(page.locator(".page-heading")).to_contain_text("Cumul annuel")
+        expect(page.locator(".map-date")).to_contain_text("Cumul annuel")
+        expect(page.locator(".legend")).to_contain_text("≥4000")
+        expect(page.locator(".map-message")).to_have_count(0)
+        if alternate.count():
+            page.get_by_role("button", name="Écart", exact=True).click()
+            expect(page.locator(".legend")).to_contain_text("≥+1000")
+            expect(page.locator(".map-message")).to_have_count(0)
+            page.get_by_role("button", name="Valeurs", exact=True).click()
+        page.get_by_role("button", name="Mensuel", exact=True).click()
+        page.get_by_role("button", name="juillet 2100").click()
+        page.get_by_role("button", name="Température", exact=True).click()
     wind = page.get_by_role("button", name="Vent", exact=True)
     if wind.count():
         with page.expect_response(lambda reply: "variable=wind" in reply.url

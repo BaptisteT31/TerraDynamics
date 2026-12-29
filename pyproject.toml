@@ -20,8 +20,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-evaluation = ["netCDF4==1.7.5.1.post1", "h5py==3.16.0"]
-test = ["httpx>=0.28,<1"]
+evaluation = ["netCDF4==1.7.5.1.post1", "h5py==3.16.0", "shapely==2.1.2"]
+test = ["httpx>=0.28,<1", "shapely==2.1.2"]
 browser = ["playwright==1.58.0"]
 
 [project.urls]

@@ -1,5 +1,7 @@
 # Development roadmap
 
+**Atlas progress, 29 December 2026.** [Precipitation totals and the first marine comparison](../experiments/WATER.md) are available for two models. The historical precipitation comparison, marine ensemble uncertainty and the remaining phase gates are open. This work does not promote the alpha to beta.
+
 Priority P0 blocks the first release. P1 expands a validated product. P2 is research. Iteration ranges are planning estimates for a single developer and exclude external review, data access delays and scientific calibration. Every release has a reproducible installation and recorded evidence.
 
 | Phase | Priority, dependencies and work | Tests, acceptance and deliverable |

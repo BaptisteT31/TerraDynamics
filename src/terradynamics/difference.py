@@ -11,9 +11,10 @@ from .product import HEIGHT, WIDTH, frame_period, json_bytes, render_frame
 PALETTES = {
     variable: [(-limit, "#244b9e"), (-limit / 2, "#79a9dc"), (0, "#eeeae0"),
                (limit / 2, "#e78967"), (limit, "#a53035")]
-    for variable, limit in {"tas": 8, "wind": 4}.items()
+    for variable, limit in {"tas": 8, "wind": 4, "pr": 1000}.items()
 }
-UNITS = {"tas": "K", "wind": "m/s"}
+PR_MONTHLY = [(v / 5, color) for v, color in PALETTES["pr"]]
+UNITS = {"tas": "K", "wind": "m/s", "pr": "mm"}
 
 
 def subtract(higher, lower):
@@ -48,8 +49,9 @@ def provenance(higher, lower, period):
         "operation": "ssp585 minus ssp245", "period": period, "units": UNITS[variable],
         "variable": higher.manifest["variable"], "model": higher.manifest["model"],
         "parents": parents, "mask": "intersection of finite native cells",
-        "statistic": ("difference of magnitudes of monthly mean wind vectors"
-                      if variable == "wind" else "difference of air temperatures"),
+        "statistic": {"wind": "difference of magnitudes of monthly mean wind vectors",
+                      "tas": "difference of air temperatures",
+                      "pr": "difference of accumulated precipitation"}[variable],
     }
 
 
@@ -83,6 +85,8 @@ def difference_png(higher, lower, period, indices):
     first, second = indices
     details = provenance(higher, lower, period)
     palette = PALETTES[details["variable"]["id"]]
+    if details["variable"]["id"] == "pr" and period == "monthly":
+        palette = PR_MONTHLY
     details["frame"] = frame_interval(higher.manifest["frames"][first])
     details["render"] = {"size": [WIDTH, HEIGHT], "bounds": [-180, -90, 180, 90],
                          "crs": "EPSG:4326", "palette": palette,
