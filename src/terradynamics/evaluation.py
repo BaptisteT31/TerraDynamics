@@ -91,7 +91,8 @@ def diagnostics(monthly, days):
     }
 
 
-def score_region(fields, land, grid, days, region, start, threshold):
+def score_region(fields, land, grid, days, region, start, threshold, *,
+                 reference="CRUTEM5", required_cells=None):
     west, east, south, north = REGIONS[region]
     box = ((grid.lat[:, None] >= south) & (grid.lat[:, None] < north)
            & (grid.lon >= west) & (grid.lon < east))
@@ -100,6 +101,10 @@ def score_region(fields, land, grid, days, region, start, threshold):
     valid = eligible.copy()
     for values in fields.values():
         valid &= np.isfinite(values[first:]).all(axis=(0, 1))
+    if required_cells is not None:
+        required = np.zeros_like(eligible)
+        required.flat[required_cells] = True
+        valid &= required
     areas = (np.diff(np.sin(np.deg2rad(grid.lat_bounds)), axis=1)
              * np.diff(np.deg2rad(grid.lon_bounds), axis=1).T * 6371.0**2)
     total = areas[eligible].sum()
@@ -113,17 +118,40 @@ def score_region(fields, land, grid, days, region, start, threshold):
         "eligible_cells": np.flatnonzero(eligible).tolist(),
         "cells": np.flatnonzero(valid).tolist(), "metrics": {},
     }
+    if required_cells is not None and not np.array_equal(valid, required):
+        report["unavailable"] = "incomplete_paired_mask"
+        return report
     if valid.sum() < 5 or coverage < 0.25:
         return report
     metrics = report["metrics"]
     for name, values in fields.items():
         monthly = np.average(values[first:-20, :, valid], axis=-1, weights=areas[valid])
         metrics[name] = diagnostics(monthly, days[first:-20])
-    observed = np.asarray(metrics["CRUTEM5"]["annual"])
+    observed = np.asarray(metrics[reference]["annual"])
     for name, result in metrics.items():
-        if name == "CRUTEM5":
+        if name == reference:
             continue
         delta = np.asarray(result["annual"]) - observed
         result.update(bias=delta.mean(), rmse=np.sqrt(np.mean(delta**2)),
                       trend_difference=linear_fit(delta)[0], interval=trend_interval(delta))
     return report
+
+
+def cell_trends(fields, report, grid, days):
+    """Signed °C/decade trends, in the same order as the published cell IDs."""
+    if not report["metrics"]:
+        return {}
+    first, stop = report["start"] - 1850, report["end"] - 1849
+    rows, cols = np.unravel_index(report["cells"], (len(grid.lat), len(grid.lon)))
+    area = (np.diff(np.sin(np.radians(grid.lat_bounds)), axis=1)[rows, 0]
+            * np.diff(grid.lon_bounds, axis=1)[cols, 0])
+    duration = days[first:stop, :, None]
+    slopes = {}
+    for name, values in fields.items():
+        monthly = values[first:stop, :, rows, cols]
+        annual = np.sum(monthly * duration, axis=1) / duration.sum(axis=1)
+        trends = np.polyfit(np.arange(stop - first), annual, 1)[0] * 10
+        np.testing.assert_allclose(np.average(trends, weights=area),
+                                   report["metrics"][name]["trend"], rtol=0, atol=1e-8)
+        slopes[name] = trends.tolist()
+    return slopes

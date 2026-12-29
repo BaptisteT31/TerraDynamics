@@ -12,6 +12,10 @@ The [historical land benchmark](../experiments/LAND_EVALUATION.md) implements 01
 
 The evaluation view implements parts of 06–09, 13, 16 and 17. Users can inspect the actual retained cells, compare raw annual series and export a selection with its input manifest. Offline tests check calendars, masks, statistics and branch failures. The full rebuild still needs external pinned assets. Multi-member sampling, a second observational analysis with documented dependencies and a preregistered application-specific acceptance criterion should precede any model selection.
 
+## Reference sensitivity follow-up
+
+The [second analysis and spatial comparison](../experiments/REFERENCE_SENSITIVITY.md) implements the common-mask and coverage sensitivity parts of 05 and 06. It also exposes cell-level trend differences. The original South American result is sensitive to spatial sampling. Independent station evidence, estimates across realizations and a matched marine analysis remain open. No reconstructed cell is presented as an additional station.
+
 ## Findings
 
 | Priority | Evidence and consequence | Action or release condition |

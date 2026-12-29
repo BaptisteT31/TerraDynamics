@@ -13,14 +13,38 @@ from playwright.sync_api import expect, sync_playwright
 def check_evaluation(page, screenshots):
     page.get_by_role("button", name=re.compile("^Évaluation")).click()
     expect(page.locator(".eval-coverage")).to_contain_text("245 / 549")
-    expect(page.locator(".eval-table")).to_contain_text("0,181")
+    scores = page.locator(".eval-table:not(.eval-sensitivity)")
+    expect(scores).to_contain_text("0,181")
     page.get_by_role("button", name="MPI-ESM1-2-LR").click()
     page.locator(".eval-chart canvas").press("Home")
     expect(page.locator(".series-readout")).to_contain_text("1961")
     page.screenshot(path=screenshots / "evaluation.png", full_page=True)
     page.get_by_label("Période évaluée").select_option("1901")
     expect(page.locator(".evaluation")).to_contain_text("Couverture insuffisante")
-    expect(page.locator(".eval-table")).to_have_count(0)
+    expect(scores).to_have_count(0)
+    reference = page.get_by_role("combobox", name="Référence et couverture")
+    reference.select_option("expanded")
+    expect(scores).to_contain_text("HadCRUT5")
+    expect(page.locator(".eval-coverage")).to_contain_text("395 / 549")
+    page.get_by_role("button", name="Écart par maille").click()
+    expect(page.locator(".evaluation-mask title")).to_have_count(395)
+    page.get_by_label("Période évaluée").select_option("1961")
+    page.get_by_role("combobox", name="Zone").select_option("southAmerica")
+    expect(page.locator(".eval-coverage")).to_contain_text("45 / 45")
+    expect(page.locator(".eval-sensitivity")).to_contain_text("0,120")
+    page.screenshot(path=screenshots / "sensitivity.png", full_page=True)
+    with page.expect_download() as downloaded:
+        page.get_by_role("button", name=re.compile("Exporter la sélection")).click()
+    payload = json.loads(downloaded.value.path().read_text(encoding="utf-8"))
+    assert payload["selected"] == "expanded"
+    assert round(payload["trend_difference_changes"]["expanded_minus_paired"][0], 3) == -0.076
+    case, = payload["sensitivity"]["cases"]
+    assert len(case["expanded"]["trends"]["HadCRUT5"]) == 45
+    reference.select_option("paired")
+    expect(page.locator(".evaluation-mask title")).to_have_count(25)
+    page.get_by_label("Période évaluée").select_option("1901")
+    expect(scores).to_have_count(0)
+    reference.select_option("station")
     page.get_by_role("combobox", name="Zone").select_option("europe")
     page.get_by_label("Part minimale de terres").select_option("99")
     expect(page.locator(".eval-coverage")).to_contain_text("10 / 10")
@@ -31,7 +55,7 @@ def check_evaluation(page, screenshots):
     assert report["region"] == "europe" and report["threshold"] == 99
     assert len(report["metrics"]["CRUTEM5"]["annual"]) == 94 and len(export["inputs"]) == 63
     page.get_by_role("button", name="EN", exact=True).click()
-    expect(page.locator(".eval-table")).to_contain_text("Trend difference")
+    expect(scores).to_contain_text("Trend difference")
     page.set_viewport_size({"width": 360, "height": 780})
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.screenshot(path=screenshots / "evaluation-mobile.png", full_page=True)

@@ -13,7 +13,16 @@
 .eval-coverage { grid-area: 1 / 2 / span 2; }
 .eval-coverage strong { font-size: 30px; color: var(--teal); }
 .eval-coverage .eval-heading { margin: 8px 0; }
-.evaluation-mask { display: block; width: 100%; background: #0c1620; border-radius: 6px; }
+.evaluation-mask { display: block; width: 100%; max-height: 320px; background: #0c1620; border-radius: 6px; }
+.eval-coverage .switch { margin-bottom: 10px; }
+.eval-ramp { display: flex; justify-content: space-between; font-size: 12px; margin-top: 9px; padding-top: 10px;
+  background: linear-gradient(90deg, #2685db, #f8f2e8, #cf4425) no-repeat top / 100% 6px; }
+.evaluation .eval-shared { border-left: 2px solid var(--accent); padding-left: 10px; }
+.eval-sensitivity { grid-column: 1 / -1; }
+.eval-sensitivity button { text-align: left; padding: 3px; border: 0; color: var(--teal); background: transparent; }
+.eval-sensitivity button:hover { text-decoration: underline; }
+.eval-sensitivity tbody tr:first-child { background: transparent; font-weight: normal; }
+.eval-sensitivity tbody tr.current { background: #1d3040; font-weight: bold; }
 .eval-key { font-size: 13px; color: #e9ab6a; margin-top: 10px; }
 .eval-key span + span { color: var(--teal); }
 .eval-chart .eval-key { color: #d9d2a0; }
@@ -28,7 +37,7 @@
 .eval-table th[scope=row] { font-weight: 450; color: #cfdeeb; }
 .eval-table small { color: var(--muted); white-space: nowrap; padding-left: 5px; }
 .eval-table tr > :nth-child(2) { color: var(--teal); }
-.eval-table tbody tr:first-child { background: #1d3040; font-weight: bold; }
+.eval-table:not(.eval-sensitivity) tbody tr:first-child { background: #1d3040; font-weight: bold; }
 .evaluation details { margin-top: 16px; }
 .evaluation summary { cursor: pointer; color: var(--teal); }
 @media (max-width: 950px) {

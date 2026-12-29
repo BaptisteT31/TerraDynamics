@@ -4,7 +4,6 @@ import calendar
 import json
 from pathlib import Path
 
-import netCDF4
 import numpy as np
 
 from terradynamics.assets import MODELS, SCENARIOS, download_source, sha256, source_assets, source_prefix
@@ -46,6 +45,8 @@ def verify_inputs(cache, fetch):
 
 
 def observations(cache):
+    import netCDF4
+
     with netCDF4.Dataset(cache / "crutem.nc") as src:
         t, v = src["time"], src["tas"]
         if (src.version != "CRUTEM.5.2.0.0" or "Open Government Licence" not in src.licence

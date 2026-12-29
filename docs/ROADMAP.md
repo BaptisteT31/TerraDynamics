@@ -19,7 +19,7 @@ Priority P0 blocks the first release. P1 expands a validated product. P2 is rese
 
 ## Current scope
 
-The [historical extension](../experiments/HISTORY.md) adds an observation-based 1850–2025 analysis and extends annual scenario temperatures to 2015–2100. Historical model runs, a matched baseline and independent validation remain open. See the [audit and proposed priorities](SCIENTIFIC_AUDIT.md).
+The [historical extension](../experiments/HISTORY.md) adds an observation-based 1850–2025 analysis and extends annual scenario temperatures to 2015–2100. [Historical land evaluation](../experiments/LAND_EVALUATION.md) now uses a matched 1995–2014 baseline. The [coverage study](../experiments/REFERENCE_SENSITIVITY.md) compares two analyses with shared land inputs. Independent replication and application-specific validation remain open. See the [audit and proposed priorities](SCIENTIFIC_AUDIT.md).
 
 The [2070–2100 atlas](ATLAS_2070_2100.md) extends the [local alpha](PHASE_1_ALPHA.md) to MIROC6 and MPI-ESM1-2-LR, with annual and monthly temperature on each native grid for two scenarios. The [surface-wind increment](WIND_ATLAS_2100.md) adds monthly MIROC6 winds for both scenarios. Phase 2 still requires historical reference products, more wind coverage and additional variables. The [coastal audit](COASTAL_PILOT_LA_PALLICE.md) identifies the conditions that remain on the projection-to-terrain path.
 

@@ -6,6 +6,8 @@ TerraDynamics is a local-first Earth-system laboratory. History displays annual 
 
 **Evaluation** compares historical MIROC6 and MPI-ESM1-2-LR land air temperature anomalies with CRUTEM5 for 1961–1994 and, where coverage allows, 1901–1994. Use the coverage map, annual series, uncertainty intervals and JSON export offline. The [evaluation record](experiments/LAND_EVALUATION.md) describes the restricted sample and unresolved questions about model performance.
 
+The [reference and coverage study](experiments/REFERENCE_SENSITIVITY.md) adds HadCRUT5 on the station sample and on a wider reconstructed sample. Select a row in the sensitivity table and switch from coverage to cell differences to see where trends diverge. The land data are shared between the two observational products.
+
 ## Run locally
 
 Use Python 3.13 and Node 24, with Chrome installed for optional browser tests. Clone the repository and run the following in PowerShell from the project root.

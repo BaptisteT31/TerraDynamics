@@ -12,6 +12,16 @@ The [evaluation record](../experiments/LAND_EVALUATION.md) covers CMIP6 historic
 | External comparison | Completed against the station-based CRUTEM.5.2.0.0 analysis on 16 of 28 selections. Twelve insufficient samples remain unavailable. A second observation product and ocean diagnostics are pending. |
 | Use-case validation | Open. No calibration or model ranking. No claim for forecast skill, absolute temperatures, local decisions, wind, marine or coastal impacts. |
 
+### Reference and sample sensitivity · protocol 2
+
+The [follow-up](../experiments/REFERENCE_SENSITIVITY.md) retains protocol 1 as the station comparator. The second product is the HadCRUT.5.2.0.0 analysis ensemble mean, with shared CRUTEM5 land data and a marine component. The grid, member selection, units and reference years remain fixed.
+
+| Evidence | Status and scope |
+|---|---|
+| Numerical verification | Original support and annual values reproduced. Cell slopes recover regional trends. Synthetic missing-cell and fixed-mask checks passed. |
+| External comparison | HadCRUT5 sensitivity on 16 identical station samples and 28 expanded analysis samples. Shared stations and reconstruction limit independence. |
+| Use-case validation | Open. No inferred local skill, forecast accuracy, model weights or station density. |
+
 ### Other products
 
 [HadCRUT.5.2.0.0 and the extended CMIP6 temperature atlas](../experiments/HISTORY.md) are numerically tested. The bundled observation-based analysis covers 1850–2025. Schema 3 temperature projections cover 2015–2100. Independent external comparison and validation for local impacts remain pending.
