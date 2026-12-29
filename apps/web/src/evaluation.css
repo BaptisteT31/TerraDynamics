@@ -40,6 +40,64 @@
 .eval-table:not(.eval-sensitivity) tbody tr:first-child { background: #1d3040; font-weight: bold; }
 .evaluation details { margin-top: 16px; }
 .evaluation summary { cursor: pointer; color: var(--teal); }
+.evaluation .page-heading { margin-bottom: 19px; }
+.evaluation .page-heading h1 { font-weight: 630; letter-spacing: -.04em; }
+.eval-controls select, .run-controls select { cursor: pointer; background: #132231;
+  border: 1px solid #354c5f; border-radius: 8px; color: #ebf4ff; padding: 7px 10px; }
+.eval-controls button { background: #16373e; border-color: #337275; font-weight: 550; }
+.member-summary { display: grid; grid-template-columns: minmax(210px, .75fr) 1fr 1fr;
+  gap: 14px; margin-bottom: 16px; }
+.member-ref, .member-stat { --tone: #81e1d6; border-radius: 13px; padding: 15px 19px;
+  border: 1px solid #285054; background: linear-gradient(110deg, #123238, #122730);
+  display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.member-ref { flex-direction: column; align-items: start; gap: 4px; }
+.member-stat { --tone: #f0c788; border-color: #3b4149; background: linear-gradient(115deg, #242c36, #15202d); }
+.member-stat:last-child { --tone: #a4befb; border-color: #32425e; background: linear-gradient(115deg, #202e45, #152130); }
+.member-summary span { color: var(--tone); font-size: 13px; font-weight: 600; }
+.member-summary strong { display: block; font-size: 29px; letter-spacing: -.035em; font-weight: 620; }
+.member-summary small, .member-ref span:last-child { font-size: 12px; color: #adc0d3; letter-spacing: normal; font-weight: 450; }
+.member-track { text-align: center; width: 49%; }
+.member-scale { height: 45px; position: relative; margin-bottom: 4px; }
+.member-scale::before, .member-scale i { position: absolute; background: var(--tone); top: 50%; height: 1px; }
+.member-scale::before { content: ""; left: 0; right: 0; background: #506071; }
+.member-scale .quartiles { height: 16px; opacity: .22; margin-top: -8px; border-radius: 3px; }
+.member-scale .observed-mark { width: 2px; top: 10%; height: 80%; background: #81e1d6; }
+.member-scale button { position: absolute; width: 14px; height: 14px; border: 2px solid #1b2835;
+  padding: 0; background: var(--tone); border-radius: 50%; transform: translate(-50%, -50%); }
+.member-scale button:hover, .member-scale button:focus-visible { z-index: 1; background: white; box-shadow: 0 0 10px var(--tone); }
+.run-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+.run-controls select { font-size: 12px; min-height: 34px; }
+.eval-key .spread-key { color: #bdcbd8; }
+.spread-key::before { content: ""; display: inline-block; vertical-align: middle; width: 20px; height: 10px;
+  margin-right: 6px; background: #efc78732; border: 1px solid #efc78780; border-radius: 3px; }
+.eval-chart[data-model="MPI-ESM1-2-LR"] .eval-key { color: #a4befb; }
+.eval-chart[data-model="MPI-ESM1-2-LR"] .spread-key::before { background: #a4befb32; border-color: #a4befb80; }
+.eval-chart .series-chart { background: #101c29; border-radius: 9px; margin-top: 12px; }
+.eval-chart .series-readout { margin-top: 12px; }
+.eval-chart .member-table { border-top: 1px solid var(--border); padding-top: 12px; overflow-x: auto; }
+.member-table table { width: 100%; text-align: right; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+.member-table th:first-child { text-align: left; }
+.member-table td, .member-table th { padding: 6px 4px; border-top: 1px solid var(--border); }
+.eval-coverage .eval-heading { border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 14px; }
+@media (max-width: 1140px) {
+  .member-stat { padding: 12px; }
+  .member-track small { font-size: 11px; }
+}
+@media (max-width: 950px) {
+  .member-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .member-ref { grid-column: 1/-1; flex-direction: row; align-items: center; flex-wrap: wrap; }
+}
+@media (max-width: 660px) {
+  .member-summary { grid-template-columns: 1fr; }
+  .member-stat, .member-ref { padding: 11px 14px; }
+  .member-summary strong { font-size: 23px; }
+  .member-ref span:last-child { width: 100%; }
+  .member-scale { height: 34px; }
+  .member-summary small { font-size: 11px; }
+  .eval-controls select { max-width: 100%; }
+  .eval-controls label { min-width: 0; }
+  .eval-controls label:nth-child(4), .eval-controls button { width: 100%; }
+}
 @media (max-width: 950px) {
   .eval-grid { grid-template-columns: minmax(0, 1fr); }
   .eval-coverage { grid-area: auto; }

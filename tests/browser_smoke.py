@@ -15,13 +15,21 @@ def check_evaluation(page, screenshots):
     expect(page.locator(".eval-coverage")).to_contain_text("245 / 549")
     scores = page.locator(".eval-table:not(.eval-sensitivity)")
     expect(scores).to_contain_text("0,181")
-    page.get_by_role("button", name="MPI-ESM1-2-LR").click()
+    expect(page.locator(".member-scale button")).to_have_count(10)
+    page.get_by_role("button", name=re.compile("^MIROC6 r4i1p1f1")).click()
+    expect(page.locator(".series-readout")).to_contain_text("r4i1p1f1")
+    page.get_by_label("Simulation affichée").select_option("mean")
+    page.get_by_role("button", name="MPI-ESM1-2-LR", exact=True).click()
+    page.locator(".member-table summary").click()
+    expect(page.locator(".member-table")).to_contain_text("r5i1p1f1")
+    page.locator(".member-table summary").click()
     page.locator(".eval-chart canvas").press("Home")
     expect(page.locator(".series-readout")).to_contain_text("1961")
     page.screenshot(path=screenshots / "evaluation.png", full_page=True)
     page.get_by_label("Période évaluée").select_option("1901")
     expect(page.locator(".evaluation")).to_contain_text("Couverture insuffisante")
     expect(scores).to_have_count(0)
+    expect(page.locator(".member-summary")).to_have_count(0)
     reference = page.get_by_role("combobox", name="Référence et couverture")
     reference.select_option("expanded")
     expect(scores).to_contain_text("HadCRUT5")
@@ -37,6 +45,10 @@ def check_evaluation(page, screenshots):
         page.get_by_role("button", name=re.compile("Exporter la sélection")).click()
     payload = json.loads(downloaded.value.path().read_text(encoding="utf-8"))
     assert payload["selected"] == "expanded"
+    assert payload["ensemble"]["plotted"] == {"model": "MPI-ESM1-2-LR", "run": "mean"}
+    ensemble, = payload["ensemble"]["cases"]
+    assert ensemble["models"]["MIROC6"]["above"] == 4
+    assert ensemble["models"]["MPI-ESM1-2-LR"]["above"] == 5
     assert round(payload["trend_difference_changes"]["expanded_minus_paired"][0], 3) == -0.076
     case, = payload["sensitivity"]["cases"]
     assert len(case["expanded"]["trends"]["HadCRUT5"]) == 45

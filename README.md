@@ -8,6 +8,8 @@ TerraDynamics is a local-first Earth-system laboratory. History displays annual 
 
 The [reference and coverage study](experiments/REFERENCE_SENSITIVITY.md) adds HadCRUT5 on the station sample and on a wider reconstructed sample. Select a row in the sensitivity table and switch from coverage to cell differences to see where trends diverge. The land data are shared between the two observational products.
 
+**Historical ensembles** show [five realizations per model](experiments/HISTORICAL_MEMBERS.md). In Evaluation, click a trend dot or choose a run to inspect its annual values. The shaded band spans the five runs each year. It does not represent a confidence interval. All results are bundled for offline use.
+
 ## Run locally
 
 Use Python 3.13 and Node 24, with Chrome installed for optional browser tests. Clone the repository and run the following in PowerShell from the project root.

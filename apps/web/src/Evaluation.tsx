@@ -1,12 +1,13 @@
 import { useState } from "react";
 import snapshot from "./evaluation.json";
 import sensitivity from "./sensitivity.json";
+import members from "./members.json";
+import { MemberTrends, MemberTable, models, type Model, type SampleRuns } from "./MemberTrends";
 import { evaluationCopy } from "./evaluationCopy";
 import type { Language } from "./i18n";
 import { SeriesChart } from "./SeriesChart";
 import "./evaluation.css";
 
-const models = ["MIROC6", "MPI-ESM1-2-LR"] as const;
 type Report = typeof snapshot.reports[number];
 type Study = typeof sensitivity.cases[number];
 type Mode = "station" | "paired" | "expanded";
@@ -53,8 +54,10 @@ function contrasts(station: Report, study: Study) {
   };
 }
 
-function download(report: Report, study: Study, selected: Mode) {
+function download(report: Report, study: Study, selected: Mode, sample: SampleRuns | undefined,
+                  model: Model, run: string) {
   const payload = JSON.stringify({ ...snapshot, reports: [report], selected,
+    ensemble: { ...members, cases: sample ? [sample] : [], plotted: sample ? { model, run } : null },
     trend_difference_changes: contrasts(report, study),
     sensitivity: { ...sensitivity, cases: [study] } }, null, 2);
   const link = document.createElement("a");
@@ -69,7 +72,8 @@ export default function Evaluation({ language }: { language: Language }) {
   const [region, setRegion] = useState("all");
   const [start, setStart] = useState(1961);
   const [threshold, setThreshold] = useState(95);
-  const [model, setModel] = useState<typeof models[number]>("MIROC6");
+  const [model, setModel] = useState<Model>("MIROC6");
+  const [run, setRun] = useState("mean");
   const [year, setYear] = useState(1994);
   const reports = snapshot.reports.filter(r => r.start === start && r.threshold === threshold);
   const [mode, setMode] = useState<Mode>("station");
@@ -79,6 +83,15 @@ export default function Evaluation({ language }: { language: Language }) {
   const samples = { station, paired: study.paired, expanded: study.expanded };
   const effects = contrasts(station, study);
   const report = samples[mode];
+  const sample = members.cases.find(c => c.region === region && c.start === start &&
+    c.threshold === threshold && c.mode === mode);
+  const runs = sample ? Object.entries(sample.models[model].members) : [];
+  const activeRun = runs.find(([name]) => name === run)?.[1];
+  const series = runs[0]?.[1].annual.map((_, i) => runs.map(([, item]) => item.annual[i])) ?? [];
+  const band = series.map((values): [number, number] => [Math.min(...values), Math.max(...values)]);
+  const annual = activeRun?.annual ?? series.map(values => values.reduce((a, b) => a + b) / values.length);
+  const runTitle = activeRun ? run : t.meanRun;
+  const seriesColor = model === "MIROC6" ? "#f0c788" : "#a4befb";
   const { metrics } = report;
   const reference = mode === "station" ? "CRUTEM5" : "HadCRUT5";
   const observed = mode === "station" ? station.metrics.CRUTEM5 : study[mode].metrics.HadCRUT5;
@@ -111,24 +124,33 @@ export default function Evaluation({ language }: { language: Language }) {
       <label>{t.sample}<select value={mode} onChange={e => setMode(e.target.value as Mode)}>
         {modes.map(key => <option key={key} value={key}>{t.modes[key]}</option>)}
       </select></label>
-      <button onClick={() => download(station, study, mode)}>{t.download} ↓</button>
+      <button onClick={() => download(station, study, mode, sample, model, run)}>{t.download} ↓</button>
     </div>
+    {sample && <MemberTrends language={language} sample={sample} onSelect={(m, name) => {
+      setModel(m); setRun(name);
+    }} />}
     <div className="eval-grid">
-      <section className="panel eval-chart">
-        {observed && metrics[model] ? <>
+      <section className="panel eval-chart" data-model={model}>
+        {observed && metrics[model] && sample ? <>
           <div className="eval-heading">
             <h2>{t.chart} · °C</h2>
-            <div className="switch" role="group" aria-label={t.model}>
+            <div className="run-controls"><div className="switch" role="group" aria-label={t.model}>
               {models.map(m => <button key={m} aria-pressed={model === m} onClick={() => setModel(m)}>{m}</button>)}
-            </div>
+            </div><select aria-label={t.run} value={run} onChange={event => setRun(event.target.value)}>
+              <option value="mean">{t.meanRun}</option>
+              {runs.map(([name]) => <option key={name}>{name}</option>)}
+            </select></div>
           </div>
-          <div className="eval-key"><span>━━ {model}</span><span>┅┅ {reference}</span></div>
-          <SeriesChart values={metrics[model].annual} comparison={observed.annual}
+          <div className="eval-key"><span>━━ {model} · {runTitle}</span><span>┅┅ {reference}</span>
+            <span className="spread-key">{t.spread}</span></div>
+          <SeriesChart values={annual} comparison={observed.annual} bounds={band} seriesColor={seriesColor}
             dates={observed.annual.map((_, i) => String(start + i))}
-            names={[model, reference]} active={year - start} label={t.chart} units="°C"
+            names={[model + " · " + runTitle, reference]} active={year - start} label={t.chart} units="°C"
             format={v => v == null ? "—" : number(v, 2)} onSelect={i => setYear(start + i)} />
           <div className="eval-years">{[0, 1, 2, 3, 4].map(i =>
             <span key={i}>{Math.round(start + (1994 - start) * i / 4)}</span>)}</div>
+          <p>{t.caveat} {t.key}</p>
+          <MemberTable sample={sample} language={language} />
         </> : <div role="status"><h2>{t.unavailable}</h2><p>{t.rules}</p>
           {mode === "paired" && <p>{t.unavailablePair}</p>}</div>}
         {mode !== "station" && <p className="eval-shared">{t.shared}</p>}
@@ -147,13 +169,13 @@ export default function Evaluation({ language }: { language: Language }) {
           label={differences ? t.trendMap + " " + model : t.coverage + " " + retained} />
         {differences ? <>
           <div className="eval-ramp"><span>−{number(.3, 1)}</span><span>0</span><span>+{number(.3, 1)}</span></div>
-          <p>{model} − {reference} · {t.decade}</p><p>{t.trendHint}</p>
+          <p>{model} (r1i1p1f1) − {reference} · {t.decade}</p><p>{t.trendHint}</p>
         </> : <div className="eval-key"><span>■ {t.missing}</span><span>■ {t.retained}</span></div>}
         <p>{number(report.retained_km2 / 1e6, 2)} / {number(report.eligible_km2 / 1e6, 2)} {t.area}</p>
         <p>{t.mask}</p>
       </section>
       {observed && <section className="panel eval-table">
-        <h2>{t.table}</h2><p>{t.sign}</p>
+        <h2>{t.table} · r1i1p1f1</h2><p>{t.sign}</p>
         <table><thead><tr><th>{start}–1994</th><th scope="col">{reference}</th>{models.map(s => <th scope="col" key={s}>{s}</th>)}</tr></thead>
           <tbody>{rows.map(([key, title, unit]) =>
             <tr key={key}><th scope="row">{title} <small>{unit}</small></th>
@@ -167,7 +189,7 @@ export default function Evaluation({ language }: { language: Language }) {
         </table>
       </section>}
       <section className="panel eval-table eval-sensitivity">
-        <h2>{t.sensitivity} · {t.decade}</h2>
+        <h2>{t.sensitivity} · r1i1p1f1 · {t.decade}</h2>
         <p>{t.sign} {t.compare}</p>
         <table><thead><tr><th>{t.sample}</th><th>{t.cells}</th>{models.map(s => <th key={s}>{s}</th>)}</tr></thead>
           <tbody>{modes.map(key => <tr key={key} className={mode === key ? "current" : ""}>

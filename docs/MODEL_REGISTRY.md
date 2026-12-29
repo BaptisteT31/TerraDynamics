@@ -22,6 +22,16 @@ The [follow-up](../experiments/REFERENCE_SENSITIVITY.md) retains protocol 1 as t
 | External comparison | HadCRUT5 sensitivity on 16 identical station samples and 28 expanded analysis samples. Shared stations and reconstruction limit independence. |
 | Use-case validation | Open. No inferred local skill, forecast accuracy, model weights or station density. |
 
+### Historical realization spread · protocol 3
+
+The [historical member study](../experiments/HISTORICAL_MEMBERS.md) adds r2–r5 with i1p1f1 per model on the protocol 1 and 2 samples. It preserves previous snapshots and all single-member scenario links.
+
+| Evidence | Status and scope |
+|---|---|
+| Numerical verification | Passed grid, calendar and monthly reference checks for ten historical runs. The 600 member series reproduce the published slopes under a separate fit. |
+| External comparison | CRUTEM5 and HadCRUT5 fixed masks and regional reference trends retained. Analyses share land inputs. Only the original historical member has verified scenario continuity. |
+| Use-case validation | Open. The sample range is descriptive. No probabilities, ranking, local predictive skill or attribution. |
+
 ### Other products
 
 [HadCRUT.5.2.0.0 and the extended CMIP6 temperature atlas](../experiments/HISTORY.md) are numerically tested. The bundled observation-based analysis covers 1850–2025. Schema 3 temperature projections cover 2015–2100. Independent external comparison and validation for local impacts remain pending.

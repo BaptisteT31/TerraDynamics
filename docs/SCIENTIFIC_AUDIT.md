@@ -16,6 +16,10 @@ The evaluation view implements parts of 06–09, 13, 16 and 17. Users can inspec
 
 The [second analysis and spatial comparison](../experiments/REFERENCE_SENSITIVITY.md) implements the common-mask and coverage sensitivity parts of 05 and 06. It also exposes cell-level trend differences. The original South American result is sensitive to spatial sampling. Independent station evidence, estimates across realizations and a matched marine analysis remain open. No reconstructed cell is presented as an additional station.
 
+## Historical member follow-up
+
+[Protocol 3 results](../experiments/HISTORICAL_MEMBERS.md) address the member-count and within-model spread part of item 18. Five historical realizations per model now expose individual series, quantiles and sign counts. The two SSPs remain single-member products. Family dependence, more observational evidence and explicit decision criteria remain open.
+
 ## Findings
 
 | Priority | Evidence and consequence | Action or release condition |

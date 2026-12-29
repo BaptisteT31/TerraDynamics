@@ -12,7 +12,8 @@
   --teal: #79d6d1;
 }
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; }
+body { margin: 0; min-width: 320px; min-height: 100vh;
+  background: radial-gradient(ellipse at 82% 0%, #16303d80, transparent 52%), #0b131e; }
 button, input { font: inherit; }
 button { cursor: pointer; }
 button, summary, a, input { -webkit-tap-highlight-color: transparent; }
@@ -62,6 +63,12 @@ p, h1, h2, h3 { margin: 0; }
 .origin-bar .switch button { display: flex; align-items: baseline; gap: 8px; padding: 8px 12px; }
 .origin-bar button span { font-size: 11px; font-variant-numeric: tabular-nums; color: #b7c8d8; }
 .origin-bar button:disabled { opacity: .5; cursor: default; }
+.origin-bar .switch { background: #0c1622; padding: 4px; border-radius: 11px; }
+.origin-bar .switch button[aria-pressed=true] {
+  color: #b4faf2; background: #174345; box-shadow: inset 0 0 0 1px #56c5bf55;
+}
+.origin-bar .switch button[aria-pressed=true] span { color: #94d8d0; }
+.workspace .panel, .workspace .map-card { box-shadow: 0 10px 24px #02091128; }
 @media (max-width: 460px) {
   .origin-bar .switch { width: 100%; justify-content: space-between; }
   .origin-bar .switch button { padding-inline: 5px; font-size: 11px; }

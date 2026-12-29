@@ -63,13 +63,13 @@ def observations(cache):
         return src["tas"][:1980].filled(np.nan), src.reference
 
 
-def metadata(cache, prefix, model, experiment, variable="tas"):
+def metadata(cache, prefix, model, experiment, variable="tas", *, member="r1i1p1f1"):
     meta = json.loads((cache / f"{prefix}-meta.json").read_text(encoding="utf-8"))["metadata"]
     a, v = meta[".zattrs"], meta[variable + "/.zattrs"]
     expected = (("air_temperature", "K", ["time", "lat", "lon"]) if variable == "tas"
                 else ("land_area_fraction", "%", ["lat", "lon"]))
     if ((a["source_id"], a["experiment_id"], a["variant_label"], a["grid_label"])
-            != (model, experiment, "r1i1p1f1", "gn")
+            != (model, experiment, member, "gn")
             or "Creative Commons Attribution ShareAlike 4.0" not in a["license"]
             or (v["standard_name"], v["units"], v["_ARRAY_DIMENSIONS"]) != expected):
         raise ValueError(f"Unexpected identity, license or variable: {prefix}")

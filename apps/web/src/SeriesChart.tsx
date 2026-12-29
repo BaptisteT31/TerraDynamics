@@ -3,9 +3,10 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 const axisWidth = 68;
 const rightPadding = 8;
 
-export function SeriesChart({ values, comparison, bounds, active, dates, names, units, format, label, onSelect }: {
+export function SeriesChart({ values, comparison, bounds, seriesColor, active, dates, names, units, format, label, onSelect }: {
   values: (number | null)[];
   bounds?: [number, number][];
+  seriesColor?: string;
   comparison?: (number | null)[];
   active: number;
   dates: string[];
@@ -85,7 +86,7 @@ export function SeriesChart({ values, comparison, bounds, active, dates, names, 
         bounds.forEach(([, high], i) => context.lineTo(x(i), y(high)));
         for (let i = bounds.length - 1; i >= 0; i--) context.lineTo(x(i), y(bounds[i][0]));
         context.closePath();
-        context.fillStyle = "#69d5d24f";
+        context.fillStyle = seriesColor ? seriesColor + "32" : "#69d5d24f";
         context.fill();
       }
       context.strokeStyle = "#8195b2a0";
@@ -111,7 +112,7 @@ export function SeriesChart({ values, comparison, bounds, active, dates, names, 
         context.setLineDash([]);
       }
       if (comparison) line(comparison, "#79d6d1", [4, 4]);
-      line(values, "#d9d2a0", []);
+      line(values, seriesColor ?? "#d9d2a0", []);
       function dot(value: number | null | undefined, color: string) {
         if (!context || value == null) return;
         context.fillStyle = color;
@@ -119,14 +120,14 @@ export function SeriesChart({ values, comparison, bounds, active, dates, names, 
         context.arc(x(inspected), y(value), 4, 0, 2 * Math.PI);
         context.fill();
       }
-      dot(values[inspected], "#f4db9b");
+      dot(values[inspected], seriesColor ?? "#f4db9b");
       dot(comparison?.[inspected], "#79d6d1");
     }
     const observer = new ResizeObserver(draw);
     observer.observe(canvas);
     draw();
     return () => observer.disconnect();
-  }, [values, comparison, bounds, inspected, format]);
+  }, [values, comparison, bounds, seriesColor, inspected, format]);
   return <>
     <canvas className="series-chart" ref={ref} role="slider" tabIndex={0} aria-label={label}
       aria-valuemin={1} aria-valuemax={values.length} aria-valuenow={active + 1}
