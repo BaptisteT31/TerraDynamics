@@ -4,6 +4,8 @@
 
 TerraDynamics is a local-first Earth-system laboratory. History displays annual HadCRUT5 surface temperature anomalies for 1850–2025 relative to 1961–1990, with an independent global summary supplied by the same producer. Projections displays annual near-surface air temperature for 2015–2100 and twelve monthly means for 2100. Both MIROC6 and MPI-ESM1-2-LR support SSP2-4.5 and SSP5-8.5. MIROC6 also supplies 10 m monthly wind fields for both scenarios in 2100. The explorer includes a provider-free 3D globe, a CPU 2D reference view, paired point series, English and French interfaces, and exportable provenance manifests.
 
+**Evaluation** compares historical MIROC6 and MPI-ESM1-2-LR land air temperature anomalies with CRUTEM5 for 1961–1994 and, where coverage allows, 1901–1994. Use the coverage map, annual series, uncertainty intervals and JSON export offline. The [evaluation record](experiments/LAND_EVALUATION.md) describes the restricted sample and unresolved questions about model performance.
+
 ## Run locally
 
 Use Python 3.13 and Node 24, with Chrome installed for optional browser tests. Clone the repository and run the following in PowerShell from the project root.
@@ -13,7 +15,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[test]"
 npm ci --prefix apps/web
 npm run --prefix apps/web build
-# The three following commands are optional for a history-only installation.
+# The three following commands are optional for History and Evaluation.
 .\.venv\Scripts\terra.exe asset plan
 .\.venv\Scripts\terra.exe asset fetch
 .\.venv\Scripts\terra.exe product build
@@ -46,6 +48,8 @@ The point inspector downloads a CSV per displayed scenario. The export includes 
 - [Project vision](docs/PROJECT_VISION.md), [performance budget](docs/PERFORMANCE_BUDGET.md), [risk register](docs/RISK_REGISTER.md) and [design system](docs/DESIGN_SYSTEM.md)
 
 ## Licence and source attribution
+
+CRUTEM.5.2.0.0 data were obtained from [the Met Office](https://www.metoffice.gov.uk/hadobs/crutem5/) on 29 December 2026 and are © British Crown Copyright, Met Office 2026, provided under an [Open Government License](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). [Osborn et al. (2021)](https://doi.org/10.1029/2019JD032352). The bundled [comparison](apps/web/src/evaluation.json) derives regional anomalies and diagnostics from CRUTEM5, [MIROC6](https://doi.org/10.22033/ESGF/CMIP6.5603) and [MPI-ESM1.2-LR](https://doi.org/10.22033/ESGF/CMIP6.6595). Its derived data are distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 HadCRUT.5.2.0.0 data were obtained from [the Met Office](https://www.metoffice.gov.uk/hadobs/hadcrut5/) on 28 December 2026 and are © British Crown Copyright, Met Office 2026, provided under an [Open Government License](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). The included annual grids are derived from monthly analysis fields. [Morice et al. (2021)](https://doi.org/10.1029/2019JD032361)
 

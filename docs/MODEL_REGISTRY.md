@@ -2,6 +2,18 @@
 
 A registry entry is scoped to an adapter, a version, a product and a validation level.
 
+### Historical land air temperature · protocol 1
+
+The [evaluation record](../experiments/LAND_EVALUATION.md) covers CMIP6 historical MIROC6 and MPI-ESM1-2-LR r1i1p1f1 gn. Monthly 2 m temperatures and land fractions yield regional anomalies on fixed 5° samples relative to 1995–2014. See the [protocol](HINDCAST_PROTOCOL.md) and [snapshot](../apps/web/src/evaluation.json) for domains, windows, terms and source identities.
+
+| Evidence | Status and scope |
+|---|---|
+| Numerical verification | Passed on the pinned inputs for calendars, reference closure, four branch boundaries and alternative annual aggregation. Synthetic tests exercise masking, spatial overlap, trend recovery and failed branch checks. |
+| External comparison | Completed against the station-based CRUTEM.5.2.0.0 analysis on 16 of 28 selections. Twelve insufficient samples remain unavailable. A second observation product and ocean diagnostics are pending. |
+| Use-case validation | Open. No calibration or model ranking. No claim for forecast skill, absolute temperatures, local decisions, wind, marine or coastal impacts. |
+
+### Other products
+
 [HadCRUT.5.2.0.0 and the extended CMIP6 temperature atlas](../experiments/HISTORY.md) are numerically tested. The bundled observation-based analysis covers 1850–2025. Schema 3 temperature projections cover 2015–2100. Independent external comparison and validation for local impacts remain pending.
 
 The [scenario difference layer](SCENARIO_DIFFERENCES.md) is a derived CMIP6 product. Numerical checks cover signed subtraction and missing cells on synthetic inputs, with arithmetic cross-checks on prepared MIROC6 temperature and wind. External reference comparison and use-case validation are pending. See the [experiment record](../experiments/SCENARIO_DIFFERENCES.md).

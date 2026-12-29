@@ -114,14 +114,20 @@ def read_grid(cache, metadata, prefix):
 def read_month_axis(cache, metadata, prefix, first_year, last_year):
     time = metadata["time/.zattrs"]
     bounds_meta = metadata["time_bnds/.zattrs"]
-    if bounds_meta.get("calendar", time["calendar"]) != time["calendar"]:
-        raise ValueError("Incompatible time axis calendars")
+    bounds_calendar = bounds_meta.get("calendar", time["calendar"])
+    if bounds_calendar != time["calendar"]:
+        # MIROC6 historical coordinates and bounds use two Gregorian conventions.
+        if first_year < 1583 or {bounds_calendar, time["calendar"]} != {"gregorian", "proleptic_gregorian"}:
+            raise ValueError("Incompatible time axis calendars")
     timesteps = cftime.num2date(read_block(cache, metadata, "time", f"{prefix}-time.bin"),
                                time["units"], calendar=time["calendar"])
     dated_bounds = cftime.num2date(
         read_block(cache, metadata, "time_bnds", f"{prefix}-time_bnds.bin"),
-        bounds_meta.get("units", time["units"]), calendar=time["calendar"],
+        bounds_meta.get("units", time["units"]), calendar=bounds_calendar,
     )
+    if bounds_calendar != time["calendar"]:
+        dated_bounds = np.array([date.change_calendar(time["calendar"])
+                                 for date in dated_bounds.flat]).reshape(dated_bounds.shape)
     selected = np.array(sorted(
         (i for i, t in enumerate(timesteps) if first_year <= t.year <= last_year),
         key=lambda index: timesteps[index],

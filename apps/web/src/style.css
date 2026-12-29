@@ -62,6 +62,10 @@ p, h1, h2, h3 { margin: 0; }
 .origin-bar .switch button { display: flex; align-items: baseline; gap: 8px; padding: 8px 12px; }
 .origin-bar button span { font-size: 11px; font-variant-numeric: tabular-nums; color: #b7c8d8; }
 .origin-bar button:disabled { opacity: .5; cursor: default; }
+@media (max-width: 460px) {
+  .origin-bar .switch { width: 100%; justify-content: space-between; }
+  .origin-bar .switch button { padding-inline: 5px; font-size: 11px; }
+}
 .history-panel .series-chart { height: 125px; }
 .history-interval { color: #8ad5d4; font-size: 12px; margin-top: 9px; }
 .source-details p { overflow-wrap: anywhere; }

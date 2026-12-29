@@ -5,6 +5,7 @@ import { CanvasMap } from "./maps/CanvasMap";
 import { views } from "./maps/views";
 import type { MapView, Region } from "./maps/views";
 import { SeriesChart } from "./SeriesChart";
+import { evaluationCopy } from "./evaluationCopy";
 import { API, DEFAULT_LOCATION } from "./types";
 import type { Catalog, Location, Period, Series, Variable } from "./types";
 import { copy, monthLabel } from "./i18n";
@@ -12,6 +13,7 @@ import type { Language } from "./i18n";
 import "./style.css";
 
 const Globe = lazy(() => import("./maps/CesiumMap"));
+const Evaluation = lazy(() => import("./Evaluation"));
 type CameraAction = { id: number; kind: "in" | "out" | "home" };
 
 async function get<T>(path: string, signal: AbortSignal): Promise<T> {
@@ -23,6 +25,7 @@ async function get<T>(path: string, signal: AbortSignal): Promise<T> {
 function App() {
   const [language, setLanguage] = useState<Language>(() => localStorage.getItem("terra-language") === "en" ? "en" : "fr");
   const t = copy[language];
+  const [evaluating, setEvaluating] = useState(false);
   const [catalog, setCatalog] = useState<Catalog>();
   const [showHistory, setShowHistory] = useState(false);
   const history = showHistory || !catalog?.products.length ? catalog?.history : undefined;
@@ -262,7 +265,8 @@ function App() {
         <div className="switch" role="group" aria-label={t.dataType}>
           {[true, false].map(historical =>
             <button type="button" key={String(historical)} disabled={!historical && !product}
-              aria-pressed={Boolean(history) === historical} onClick={() => {
+              aria-pressed={!evaluating && Boolean(history) === historical} onClick={() => {
+                setEvaluating(false);
                 if (Boolean(history) === historical) return;
                 setPlaying(false);
                 setShowHistory(historical);
@@ -271,9 +275,16 @@ function App() {
               <span>{historical ? catalog.history!.frames[0].id + "–" + catalog.history!.frames.at(-1)!.id
                 : product && product.frames[0].id.slice(0, 4) + (product.frames[0].period === "annual" ? "–2100" : "")}</span>
             </button>)}
+          <button type="button" aria-pressed={evaluating} onClick={() => {
+            setPlaying(false);
+            setEvaluating(true);
+          }}>{evaluationCopy[language].tab}<span>1901–1994</span></button>
         </div>
-        <span>{!product ? t.noProjection : history ? t.historyLabel + " · " + history.id : t.projectionNote}</span>
+        <span>{evaluating ? evaluationCopy[language].note : !product ? t.noProjection : history ? t.historyLabel + " · " + history.id : t.projectionNote}</span>
       </div>}
+      {evaluating ? <Suspense fallback={<p role="status">{t.loadingData}</p>}>
+        <Evaluation language={language} />
+      </Suspense> : <>
       <div className="page-heading">
         <div><h1>{history ? t.historyTitle : isWind ? t.windTitle : t.title}</h1>
           <p>{history ? t.historyIntro : isWind ? t.windIntro : period === "annual" ? t.annualIntro : t.intro}</p></div>
@@ -513,6 +524,7 @@ function App() {
           </section>}
         </aside>
       </div>}
+      </>}
     </main>
   </>;
 }

@@ -10,6 +10,35 @@ from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
 
 
+def check_evaluation(page, screenshots):
+    page.get_by_role("button", name=re.compile("^Évaluation")).click()
+    expect(page.locator(".eval-coverage")).to_contain_text("245 / 549")
+    expect(page.locator(".eval-table")).to_contain_text("0,181")
+    page.get_by_role("button", name="MPI-ESM1-2-LR").click()
+    page.locator(".eval-chart canvas").press("Home")
+    expect(page.locator(".series-readout")).to_contain_text("1961")
+    page.screenshot(path=screenshots / "evaluation.png", full_page=True)
+    page.get_by_label("Période évaluée").select_option("1901")
+    expect(page.locator(".evaluation")).to_contain_text("Couverture insuffisante")
+    expect(page.locator(".eval-table")).to_have_count(0)
+    page.get_by_role("combobox", name="Zone").select_option("europe")
+    page.get_by_label("Part minimale de terres").select_option("99")
+    expect(page.locator(".eval-coverage")).to_contain_text("10 / 10")
+    with page.expect_download() as downloaded:
+        page.get_by_role("button", name=re.compile("Exporter la sélection")).click()
+    export = json.loads(downloaded.value.path().read_text(encoding="utf-8"))
+    report, = export["reports"]
+    assert report["region"] == "europe" and report["threshold"] == 99
+    assert len(report["metrics"]["CRUTEM5"]["annual"]) == 94 and len(export["inputs"]) == 63
+    page.get_by_role("button", name="EN", exact=True).click()
+    expect(page.locator(".eval-table")).to_contain_text("Trend difference")
+    page.set_viewport_size({"width": 360, "height": 780})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.screenshot(path=screenshots / "evaluation-mobile.png", full_page=True)
+    page.set_viewport_size({"width": 1430, "height": 922})
+    page.get_by_role("button", name="FR", exact=True).click()
+
+
 def smoke(browser, base_url, screenshots, use_globe):
     context = browser.new_context(viewport={"width": 1430, "height": 922}, accept_downloads=True)
     tested = urlparse(base_url)
@@ -113,6 +142,7 @@ def smoke(browser, base_url, screenshots, use_globe):
         expect(page.locator(".map-date strong")).to_have_text("2025")
         expect(page.locator(".map-message")).to_have_count(0)
         page.screenshot(path=screenshots / "history-2025.png", animations="disabled")
+        check_evaluation(page, screenshots)
         page.get_by_role("button", name=re.compile("^Projections")).click()
         expect(page.locator(".map-date strong")).to_have_text("2015")
         with page.expect_response(lambda reply: "/frames/2075.png?" in reply.url):

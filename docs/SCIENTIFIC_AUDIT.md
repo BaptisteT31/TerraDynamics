@@ -6,6 +6,12 @@ The audit starts at commit `828e6be` and includes the subsequent history extensi
 
 **Current defensible use** is exploration of annual surface temperature anomalies, individual scenario runs, seasonal structure in 2100 and native-cell differences. Quantitative local impact, attribution, probability and flood-risk uses still require independent evaluation. A project can publish a tested transformation while its intended use remains unvalidated.
 
+## Implementation follow-up · 29 December 2026
+
+The [historical land benchmark](../experiments/LAND_EVALUATION.md) implements 01 and 02 for both historical members, with branch checks on the four temperature axes. It covers the land component of 03 and 04. The first observational reference is CRUTEM5. A marine comparison needs a corresponding ocean variable. Item 05 remains open because HadCRUT5 shares land observations with CRUTEM5.
+
+The evaluation view implements parts of 06–09, 13, 16 and 17. Users can inspect the actual retained cells, compare raw annual series and export a selection with its input manifest. Offline tests check calendars, masks, statistics and branch failures. The full rebuild still needs external pinned assets. Multi-member sampling, a second observational analysis with documented dependencies and a preregistered application-specific acceptance criterion should precede any model selection.
+
 ## Findings
 
 | Priority | Evidence and consequence | Action or release condition |
