@@ -1,22 +1,36 @@
 # TerraDynamics
 
-**Stage** · Public source alpha, local climate explorer.
+[![Windows and Linux checks](https://github.com/BaptisteT31/TerraDynamics/actions/workflows/ci.yml/badge.svg)](https://github.com/BaptisteT31/TerraDynamics/actions/workflows/ci.yml)
+[![Code license](https://img.shields.io/badge/code-Apache%202.0-147e9b)](LICENSE)
+[![Stage](https://img.shields.io/badge/stage-research%20alpha-27776b)](docs/ROADMAP.md)
 
-**Flow layers** · Open Projections → Wind → Values for animated particles and 4 hPa sea-level isobars on the globe, oblique view or flat map. Select Currents for an independent monthly climatology from NOAA drifting buoys, with a point series and JSON export. Animation shows the direction of monthly mean vectors at accelerated speed.
+**Explore the climate record from 1850, compare projections through 2100 and test how well climate models reproduce the past.** TerraDynamics runs locally in a browser with a Python analysis engine and a TypeScript and CesiumJS atlas.
 
-**Rainfall evaluation** · Open Evaluation → Precipitation to compare 1979–2014 annual totals, the seasonal cycle and regional errors against GPCP v2.3. All five regions, both half periods and the complete report are bundled. See the [experiment, attribution and reproduction steps](experiments/FLOW.md).
+[Get started](#run-locally) · [Explore the evidence](#model-evaluation) · [Scientific audit](docs/SCIENTIFIC_AUDIT.md) · [Roadmap](docs/ROADMAP.md) · [Contribute](CONTRIBUTING.md)
 
-TerraDynamics is a local-first Earth-system laboratory. History displays annual HadCRUT5 surface temperature anomalies for 1850–2025 relative to 1961–1990, with an independent global summary supplied by the same producer. Projections displays annual near-surface air temperature for 2015–2100 and twelve monthly means for 2100. Both MIROC6 and MPI-ESM1-2-LR support SSP2-4.5 and SSP5-8.5. MIROC6 also supplies 10 m monthly wind fields for both scenarios in 2100. The explorer includes a provider-free 3D globe, a CPU 2D reference view, paired point series, English and French interfaces, and exportable provenance manifests.
+[![July 2100 mean winds, particle trails and sea-level isobars on the MIROC6 globe](docs/screenshots/wind.png)](docs/screenshots/wind.png)
 
-**Evaluation** compares historical MIROC6 and MPI-ESM1-2-LR land air temperature anomalies with CRUTEM5 for 1961–1994 and, where coverage allows, 1901–1994. Use the coverage map, annual series, uncertainty intervals and JSON export offline. The [evaluation record](experiments/LAND_EVALUATION.md) describes the restricted sample and unresolved questions about model performance.
+*July 2100 under SSP2-4.5. The trails follow monthly mean 10 m winds. Gold contours mark mean sea-level pressure every 4 hPa. Select a grid cell to compare its monthly values across scenarios.*
 
-The [reference and coverage study](experiments/REFERENCE_SENSITIVITY.md) adds HadCRUT5 on the station sample and on a wider reconstructed sample. Select a row in the sensitivity table and switch from coverage to cell differences to see where trends diverge. The land data are shared between the two observational products.
+## Explore the atlas
 
-**Historical ensembles** show [five realizations per model](experiments/HISTORICAL_MEMBERS.md). In Evaluation, click a trend dot or choose a run to inspect its annual values. The shaded band spans the five runs each year. It does not represent a confidence interval. All results are bundled for offline use.
+| [![Annual surface temperature anomalies](docs/screenshots/history.png)](docs/screenshots/history.png) | [![Drifter-derived near-surface ocean currents](docs/screenshots/currents.png)](docs/screenshots/currents.png) |
+| --- | --- |
+| **History** · Examine HadCRUT5 annual temperature anomalies for 1850–2025 against the 1961–1990 baseline. Compare a local series with the producer's global summary. | **Currents** · Inspect twelve monthly climatologies from NOAA drifting buoys, with observations through February 2023. Read velocity and direction or export the annual cycle. |
 
-**Precipitation** adds annual totals for 2015–2100 and monthly totals in 2100, in millimetres of water equivalent. Select either model and switch between scenario totals and signed differences. These are projections. The [numerical verification](experiments/WATER.md) checks accumulation against the input fluxes.
+**Projections** covers two CMIP6 models, MIROC6 and MPI-ESM1-2-LR, and two scenarios, SSP2-4.5 and SSP5-8.5. Compare annual air temperatures and precipitation totals for 2015–2100 or step through the twelve months of 2100. The wind and pressure overlays use MIROC6. Animated paths illustrate the monthly flow at accelerated speed. The ocean climatology has no scenario or forecast year.
 
-**Ocean evaluation** compares one historical run per model with HadSST4 ship and buoy measurements for 1961–1994. Switch between matched months and complete records to inspect the effect of spatial sampling. The [marine comparison](experiments/WATER.md#historical-sea-surface-temperature) includes coverage failures and a downloadable record. No additional downloads are required to view it.
+## Model evaluation
+
+| [![Land temperature ensemble spread and observed coverage](docs/screenshots/ensemble.png)](docs/screenshots/ensemble.png) | [![Precipitation comparison against satellite and gauge estimates](docs/screenshots/precipitation.png)](docs/screenshots/precipitation.png) |
+| --- | --- |
+| **Land air temperature** · [Compare five runs per model](experiments/HISTORICAL_MEMBERS.md) with CRUTEM5 and test [sensitivity to coverage](experiments/REFERENCE_SENSITIVITY.md) using HadCRUT5. | **Precipitation** · [Inspect annual totals and seasonal cycles](experiments/FLOW.md) against GPCP v2.3 across five regions in 1979–2014. |
+
+**Sea surface temperature** compares historical simulations with HadSST4 ship and buoy measurements for 1961–1994. Switch between matched months and complete records to inspect [sampling effects and coverage failures](experiments/WATER.md#historical-sea-surface-temperature).
+
+The evaluation records distinguish numerical checks, comparisons with external data and demonstrated suitability for a specific use. Model spread is not a confidence interval. [Review the model registry](docs/MODEL_REGISTRY.md) before interpreting local values.
+
+The [gallery script](tests/capture_gallery.py) captures the actual English interface. Screenshots include data from the [credited providers](#licence-and-source-attribution). Select any image to inspect it at full resolution.
 
 ## Run locally
 
