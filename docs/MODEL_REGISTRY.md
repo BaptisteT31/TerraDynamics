@@ -2,6 +2,16 @@
 
 A registry entry is scoped to an adapter, a version, a product and a validation level.
 
+### Historical precipitation and flow overlays
+
+The [experiment record](../experiments/FLOW.md) links the [protocol](RAIN_PROTOCOL.md), data terms and [versioned inputs and output checksums](../apps/web/public/flow/manifest.json).
+
+| Evidence | Historical Amon pr, 1979–2014 | MIROC6 Amon psl, 2100 and NOAA GDP v3.10 monthly currents |
+|---|---|---|
+| Numerical verification | Calendar checks, 432 area means per source, fixed mask, totals and cycle closure, synthetic missing data | Wind and pressure native support, cyclic contour test, vector packing, missing pairs, synthetic advection |
+| External comparison | Two single members compared with GPCP v2.3 on five domains and three time windows | None. The observed current product is a separate layer. |
+| Use-case validation | Unavailable for local prediction, extremes, scenario skill or model selection | Unavailable for storm tracking, navigation or individual drifter paths |
+
 ### Marine temperature and precipitation
 
 The [water record](../experiments/WATER.md) covers MIROC6 and MPI-ESM1-2-LR, r1i1p1f1 gn. [Protocol 4](OCEAN_PROTOCOL.md) and its [snapshot](../apps/web/src/ocean.json) describe the historical marine sample.
@@ -9,7 +19,7 @@ The [water record](../experiments/WATER.md) covers MIROC6 and MPI-ESM1-2-LR, r1i
 | Evidence | ScenarioMIP Amon pr, 2015–2100 | Historical Omon tos, 1961–1994 |
 |---|---|---|
 | Numerical verification | All four native-grid products match independent Gregorian time integration. Annual sums and the 2100 monthly fields agree. | Calendar and grid identity, constant preservation and climatology closure passed. Suspect polygons and affected targets are excluded. Synthetic tests include the antimeridian and missing months. |
-| External comparison | Pending historical observation comparison. | Compared against the HadSST.4.2.0.0 median for five regions under two sampling rules. Equatorial Pacific scores withheld for insufficient coverage under both rules. |
+| External comparison | Historical counterpart assessed separately under protocol 5. Future scenarios remain unverified. | Compared against the HadSST.4.2.0.0 median for five regions under two sampling rules. Equatorial Pacific scores withheld for insufficient coverage under both rules. |
 | Use-case validation | Open for all applications, including extremes and flood impacts. | Open. One realization per model and only a subset of the ocean. No validation of local forecasts or projections. |
 
 ### Historical land air temperature · protocol 1

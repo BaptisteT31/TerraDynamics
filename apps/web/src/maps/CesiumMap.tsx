@@ -38,6 +38,7 @@ CreditDisplay.cesiumCredit = new Credit(
 export default function CesiumMap(props: MapProps & { oblique: boolean }) {
   const { frameUrl, onSelect, onReady, onFailure, cameraAction, label, region, oblique } = props;
   const overlay = useRef<HTMLCanvasElement>(null);
+  const trails = useRef<HTMLCanvasElement>(null);
   const options = useRef(props);
   options.current = props;
   const dirty = useRef(true);
@@ -87,14 +88,16 @@ export default function CesiumMap(props: MapProps & { oblique: boolean }) {
     const previous = new Matrix4();
     let coast: ReturnType<typeof prepareLines> | undefined;
     let size = "";
+    let stopTrails: (() => void) | undefined;
     const removeOverlay = viewer.scene.postRender.addEventListener(() => {
-      if (!overlay.current) return;
+      if (!overlay.current || !trails.current) return;
       const key = overlay.current.clientWidth + "/" + overlay.current.clientHeight + "/" + viewer.scene.mode;
       if (!dirty.current && size === key && Matrix4.equals(previous, viewer.camera.viewMatrix)) return;
       size = key;
       Matrix4.clone(viewer.camera.viewMatrix, previous);
       dirty.current = false;
-      renderOverlay(viewer, overlay.current, coast, options.current);
+      stopTrails?.();
+      stopTrails = renderOverlay(viewer, overlay.current, coast, options.current, trails.current);
     });
 
     const events = new ScreenSpaceEventHandler(viewer.scene.canvas);
@@ -130,6 +133,7 @@ export default function CesiumMap(props: MapProps & { oblique: boolean }) {
       events.destroy();
       removeRenderError();
       removeOverlay();
+      stopTrails?.();
       viewer.scene.canvas.removeEventListener("webglcontextlost", contextLost);
       viewer.destroy();
       viewerRef.current = null;
@@ -167,7 +171,8 @@ export default function CesiumMap(props: MapProps & { oblique: boolean }) {
     const viewer = viewerRef.current;
     dirty.current = true;
     viewer?.scene.requestRender();
-  }, [props.selected, props.outlines, props.wind, props.spacing, props.graticule, oblique]);
+  }, [props.selected, props.outlines, props.wind, props.spacing, props.graticule, oblique,
+      props.particles, props.pressure]);
 
   useEffect(() => {
     const viewer = viewerRef.current;
@@ -190,5 +195,6 @@ export default function CesiumMap(props: MapProps & { oblique: boolean }) {
 
   return <><div ref={root} className="cesium-host" aria-label={label}
     data-projection={oblique ? "oblique" : "globe"} />
+    <canvas className="flow-trails" ref={trails} aria-hidden="true" />
     <canvas className="globe-overlay" ref={overlay} aria-hidden="true" /></>;
 }

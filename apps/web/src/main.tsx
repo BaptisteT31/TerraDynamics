@@ -3,6 +3,9 @@ import type { FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { CanvasMap } from "./maps/CanvasMap";
 import { useWind } from "./maps/wind";
+import { currentMonths, currentPalette, currentSeries, useCurrents, usePressure } from "./maps/flowData";
+import { flowCopy } from "./flowCopy";
+import "./flow.css";
 import { views } from "./maps/views";
 import type { MapView, Region } from "./maps/views";
 import { SeriesChart } from "./SeriesChart";
@@ -16,6 +19,7 @@ import "./style.css";
 const Globe = lazy(() => import("./maps/CesiumMap"));
 const Evaluation = lazy(() => import("./Evaluation"));
 const Ocean = lazy(() => import("./Ocean"));
+const Rain = lazy(() => import("./Rain"));
 type CameraAction = MapProps["cameraAction"];
 
 async function get<T>(path: string, signal: AbortSignal): Promise<T> {
@@ -27,20 +31,30 @@ async function get<T>(path: string, signal: AbortSignal): Promise<T> {
 function App() {
   const [language, setLanguage] = useState<Language>(() => localStorage.getItem("terra-language") === "en" ? "en" : "fr");
   const t = copy[language];
+  const f = flowCopy[language];
+  const [marine, setMarine] = useState(false);
+  const [month, setMonth] = useState(currentMonths[0].id);
+  const [rainTest, setRainTest] = useState(false);
+  const [particles, setParticles] = useState(false);
+  const [currentMotion, setCurrentMotion] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [currentArrows, setCurrentArrows] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [isobars, setIsobars] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
   const [ocean, setOcean] = useState(false);
   const [catalog, setCatalog] = useState<Catalog>();
   const [showHistory, setShowHistory] = useState(false);
-  const history = showHistory || !catalog?.products.length ? catalog?.history : undefined;
+  const history = !marine && (showHistory || !catalog?.products.length) ? catalog?.history : undefined;
   const [historyYear, setHistoryYear] = useState("");
   const [variable, setVariable] = useState<Variable>("tas");
   const variables = useMemo(() => [...new Set(catalog?.products.map(item => item.variable.id))], [catalog]);
   const activeVariable = variables.includes(variable) ? variable : variables[0];
   const variableProducts = useMemo(() => catalog?.products.filter(item =>
     item.variable.id === activeVariable) ?? [], [catalog, activeVariable]);
-  const isWind = !history && activeVariable === "wind";
-  const isRain = !history && activeVariable === "pr";
+  const isWind = !marine && !history && activeVariable === "wind";
+  const isRain = !marine && !history && activeVariable === "pr";
   const [arrows, setArrows] = useState(true);
+  const drawArrows = marine ? currentArrows : arrows;
+  const moving = marine ? currentMotion : particles;
   const [spacing, setSpacing] = useState(37);
   const [graticule, setGraticule] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -59,11 +73,11 @@ function App() {
     [variableProducts, activeModel]);
   const product = modelProducts.find(item => item.scenario.id === scenario) ?? modelProducts[0];
   const [requestedPeriod, setPeriod] = useState<Period>("annual");
-  const periods: Period[] = history ? ["annual"] : [...new Set(product?.frames.map(frame => frame.period ?? "monthly"))];
+  const periods: Period[] = marine ? ["monthly"] : history ? ["annual"] : [...new Set(product?.frames.map(frame => frame.period ?? "monthly"))];
   const period = periods.includes(requestedPeriod) ? requestedPeriod : periods[0];
-  const frames = useMemo(() => history?.frames ?? product?.frames.filter(item => (item.period ?? "monthly") === period)
-    ?? [], [history, product, period]);
-  const comparable = !history && period && (
+  const frames: Omit<import("./types").Frame, "start" | "end">[] = useMemo(() => marine ? currentMonths : history?.frames ?? product?.frames.filter(item => (item.period ?? "monthly") === period)
+    ?? [], [history, product, period, marine]);
+  const comparable = !marine && !history && period && (
     catalog?.comparisons_by_variable?.[activeVariable]?.[activeModel]?.includes(period)
     ?? (activeVariable === "tas" && (catalog?.comparisons_by_model?.[activeModel]?.includes(period)
       ?? (activeModel === "MIROC6" && period === "monthly" && catalog?.comparison_available))));
@@ -78,7 +92,10 @@ function App() {
   const [mode, setMode] = useState<MapView>("globe");
   const [region, setRegion] = useState<Region>("world");
   const [outlines, setOutlines] = useState(true);
-  const [selected, setSelected] = useState<Location>(DEFAULT_LOCATION);
+  const [atlasPoint, setAtlasPoint] = useState<Location>(DEFAULT_LOCATION);
+  const [seaPoint, setSeaPoint] = useState<Location>({ lat: 35.25, lon: -74.75 });
+  const selected = marine ? seaPoint : atlasPoint;
+  const setSelected = marine ? setSeaPoint : setAtlasPoint;
   const pointQuery = new URLSearchParams({ lat: String(selected.lat), lon: String(selected.lon) });
   const differenceSeriesPath = difference ? "/difference/series?" + differenceQuery + "&" + pointQuery : undefined;
   const derivedPath = history ? "/history/series?" + pointQuery : differenceSeriesPath;
@@ -116,7 +133,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (history || !modelProducts.length || !period) return;
+    if (marine || history || !modelProducts.length || !period) return;
     const request = new AbortController();
     setSeries(undefined);
     setSeriesError(false);
@@ -137,21 +154,22 @@ function App() {
       setSeriesError(results.some(result => result.status === "rejected"));
     });
     return () => request.abort();
-  }, [activeModel, activeVariable, modelProducts, period, selected, history]);
+  }, [activeModel, activeVariable, modelProducts, period, selected, history, marine]);
 
   const count = frames.length;
-  const foundIndex = frames.findIndex(item => item.id === (history ? historyYear : time));
+  const foundIndex = frames.findIndex(item => item.id === (marine ? month : history ? historyYear : time));
   const activeIndex = foundIndex >= 0 ? foundIndex : period === "annual" ? count - 1 : 0;
   useEffect(() => {
     if (!playing || count < 2 || mapState !== "ready") return;
     const timer = window.setTimeout(() => {
       const next = frames[(activeIndex + 1) % count].id;
-      if (history) setHistoryYear(next);
+      if (marine) setMonth(next);
+      else if (history) setHistoryYear(next);
       else setTime(next);
       setMapState("loading");
     }, 850);
     return () => clearTimeout(timer);
-  }, [playing, count, frames, history, activeIndex, mapState]);
+  }, [playing, count, frames, marine, history, activeIndex, mapState]);
 
   const ready = useCallback(() => setMapState("ready"), []);
   const flatFailure = useCallback(() => setMapState("error"), []);
@@ -164,7 +182,8 @@ function App() {
   function selectFrame(index: number) {
     setPlaying(false);
     if (index === activeIndex) return;
-    if (history) setHistoryYear(frames[index].id);
+    if (marine) setMonth(frames[index].id);
+    else if (history) setHistoryYear(frames[index].id);
     else setTime(frames[index].id);
     setMapState("loading");
   }
@@ -217,42 +236,48 @@ function App() {
     && pointResult.period === period && pointResult.variable === activeVariable
     ? pointResult.series : undefined;
   const frameLabel = (id: string, format: "short" | "long" = "long") =>
-    id.length === 4 ? id : monthLabel(id, language, format);
-  const titlePeriod = period === "annual" ? t.annualSeries : t.monthly;
-  const timeRange = period === "annual" && frames.length
+    id.length === 4 ? id : monthLabel(marine ? "2000-" + id.slice(-2) : id, language, format);
+  const titlePeriod = marine ? f.series : period === "annual" ? t.annualSeries : t.monthly;
+  const timeRange = marine ? f.climate : period === "annual" && frames.length
     ? frames[0].id + "–" + frames.at(-1)!.id : "2100";
   const tickStep = history ? 25 : count > 40 ? 15 : 5;
   const ticks = frames.map((item, index) => ({ item, index })).filter(({ index }) =>
     period === "monthly" || index % tickStep === 0 || index === frames.length - 1);
   const activeDerived = derivedResult?.path === derivedPath ? derivedResult : undefined;
-  const series = derivedPath ? activeDerived?.series : product && records?.[product.scenario.id];
+  const currents = useCurrents(marine && !evaluating);
+  const series = marine ? currents ? currentSeries(currents, selected) : undefined
+    : derivedPath ? activeDerived?.series : product && records?.[product.scenario.id];
   const otherSeries = !difference && other ? records?.[other.scenario.id] : undefined;
   const selectedPoint = series?.values.find(item => item.id === frame?.id);
   const selectedValue = selectedPoint?.value;
-  const units = history ? "°C" : difference?.units ?? product?.variable.units ?? "";
+  const units = marine ? "cm/s" : history ? "°C" : difference?.units ?? product?.variable.units ?? "";
   const otherValue = otherSeries?.values.find(item => item.id === frame?.id)?.value;
   const selectedPilot = selected.lat === DEFAULT_LOCATION.lat && selected.lon === DEFAULT_LOCATION.lon;
   const style = difference ?? product?.render;
-  const palette = history?.palette ?? (period === "monthly" ? style?.monthly_palette : undefined) ?? style?.palette ?? [];
+  const palette = marine ? currentPalette : history?.palette ?? (period === "monthly" ? style?.monthly_palette : undefined) ?? style?.palette ?? [];
   const rainLegend = period === "annual" ? t.rainYearLegend : t.rainMonthLegend;
-  const legend = history ? t.historyLegend : difference ? t.differenceOrder + " (" + units + ")" : isRain ? rainLegend : isWind ? t.windLegend : t.legend;
-  const legendTicks = difference || history ? palette.map(([value], index) => {
+  const legend = marine ? f.marineLegend : history ? t.historyLegend : difference ? t.differenceOrder + " (" + units + ")" : isRain ? rainLegend : isWind ? t.windLegend : t.legend;
+  const legendTicks = marine ? ["0", "25", "50", "75", "≥100"] : difference || history ? palette.map(([value], index) => {
     const bound = index === 0 ? "≤" : index === palette.length - 1 ? "≥" : "";
     return bound + (value > 0 ? "+" : "") + value;
   }) : isRain ? (period === "annual" ? ["0", "1000", "2000", "3000", "≥4000"] : ["0", "100", "200", "300", "≥400"])
     : isWind ? ["0", "3", "6", "9", "12", "≥15"] : ["≤−55", "−30", "−5", "20", "≥45"];
-  const windUrl = !evaluating && isWind && arrows && !difference && frame && product
+  const windUrl = !evaluating && isWind && (arrows || particles) && !difference && frame && product
     ? API + "/wind/" + frame.id + ".bin?" + new URLSearchParams({
       scenario: product.scenario.id, model: product.model.id }) : undefined;
   const wind = useWind(windUrl, product?.revision);
-  const map = frame && (product || history) ? {
-    frameUrl: history ? API + "/history/frames/" + frame.id + ".png"
+  const vectors = marine ? currents?.[activeIndex] : wind?.field;
+  const useIsobars = !evaluating && isWind && !difference && isobars;
+  const pressure = usePressure(useIsobars, product, frame?.id);
+  const map = frame && (product || history || marine) ? {
+    frameUrl: marine ? "/flow/current-" + frame.id.slice(-2) + ".png" : history ? API + "/history/frames/" + frame.id + ".png"
       : difference ? API + "/difference/frames/" + frame.id + ".png?" + differenceQuery
       : API + "/frames/" + frame.id + ".png?" + new URLSearchParams({
       scenario: product.scenario.id, model: product.model.id, variable: activeVariable,
     }),
-    selected, outlines, wind: wind?.field, spacing, graticule, onSelect: setSelected, onReady: ready,
-    cameraAction, region, label: history || difference || isRain ? legend : isWind ? t.windMapLabel : t.mapLabel,
+    selected, outlines, wind: drawArrows ? vectors : undefined, spacing, graticule, onSelect: setSelected, onReady: ready,
+    particles: moving ? vectors : undefined, pressure: pressure?.lines,
+    cameraAction, region, label: marine || history || difference || isRain ? legend : isWind ? t.windMapLabel : t.mapLabel,
   } : null;
 
   function movePoint(event: FormEvent<HTMLFormElement>) {
@@ -284,9 +309,10 @@ function App() {
         <div className="switch" role="group" aria-label={t.dataType}>
           {[true, false].map(historical =>
             <button type="button" key={String(historical)} disabled={!historical && !product}
-              aria-pressed={!evaluating && Boolean(history) === historical} onClick={() => {
+              aria-pressed={!evaluating && !marine && Boolean(history) === historical} onClick={() => {
                 setEvaluating(false);
-                if (Boolean(history) === historical) return;
+                setMarine(false);
+                if (!marine && Boolean(history) === historical) return;
                 setPlaying(false);
                 setShowHistory(historical);
                 setMapState("loading");
@@ -294,25 +320,30 @@ function App() {
               <span>{historical ? catalog.history!.frames[0].id + "–" + catalog.history!.frames.at(-1)!.id
                 : product && product.frames[0].id.slice(0, 4) + (product.frames[0].period === "annual" ? "–2100" : "")}</span>
             </button>)}
+          <button type="button" aria-pressed={marine && !evaluating} onClick={() => {
+            if (marine && !evaluating) return;
+            setPlaying(false); setMarine(true); setEvaluating(false); setMapState("loading");
+          }}>{f.currents}<span>{f.climate}</span></button>
           <button type="button" aria-pressed={evaluating} onClick={() => {
             setPlaying(false);
             setEvaluating(true);
-          }}>{evaluationCopy[language].tab}<span>{evaluating && ocean ? "1961–1994" : "1901–1994"}</span></button>
+          }}>{evaluationCopy[language].tab}<span>{!evaluating ? "1901–2014" : rainTest ? "1979–2014" : ocean ? "1961–1994" : "1901–1994"}</span></button>
         </div>
         {evaluating && <div className="switch domain-switch" role="group" aria-label={t.domain}>
-          <button aria-pressed={!ocean} onClick={() => setOcean(false)}>{t.land}</button>
-          <button aria-pressed={ocean} onClick={() => setOcean(true)}>{t.sea}</button>
+          <button aria-pressed={!ocean && !rainTest} onClick={() => {setRainTest(false); setOcean(false);}}>{t.land}</button>
+          <button aria-pressed={ocean && !rainTest} onClick={() => {setRainTest(false); setOcean(true);}}>{t.sea}</button>
+          <button aria-pressed={rainTest} onClick={() => setRainTest(true)}>{f.rainTab}</button>
         </div>}
-        <span>{evaluating ? ocean ? t.seaNote : evaluationCopy[language].note : !product ? t.noProjection : history ? t.historyLabel + " · " + history.id : t.projectionNote}</span>
+        <span>{evaluating ? rainTest ? f.rainNote : ocean ? t.seaNote : evaluationCopy[language].note : marine ? f.marineNote : !product ? t.noProjection : history ? t.historyLabel + " · " + history.id : t.projectionNote}</span>
       </div>}
       {evaluating ? <Suspense fallback={<p role="status">{t.loadingData}</p>}>
-        {ocean ? <Ocean language={language} /> : <Evaluation language={language} />}
+        {rainTest ? <Rain language={language} /> : ocean ? <Ocean language={language} /> : <Evaluation language={language} />}
       </Suspense> : <>
       <div className="page-heading">
-        <div><h1>{history ? t.historyTitle : isRain ? t.rain : isWind ? t.windTitle : t.title}</h1>
-          <p>{history ? t.historyIntro : isRain ? period === "annual" ? t.rainAnnual : t.rainMonthly
+        <div><h1>{marine ? f.title : history ? t.historyTitle : isRain ? t.rain : isWind ? t.windTitle : t.title}</h1>
+          <p>{marine ? f.intro : history ? t.historyIntro : isRain ? period === "annual" ? t.rainAnnual : t.rainMonthly
             : isWind ? t.windIntro : period === "annual" ? t.annualIntro : t.intro}</p></div>
-        {product && !history && <div className="project-id">
+        {product && !marine && !history && <div className="project-id">
           <span className="project-type">{t.projection}</span>
           {variables.length > 1 && <div className="switch variable-switch" role="group" aria-label={t.variable}>
             {variables.map(id => <button type="button" key={id}
@@ -340,7 +371,7 @@ function App() {
             : <span className="scenario-code">{product.scenario.label}</span>}
         </div>}
       </div>
-      {!product && !history && <div className="notice" role={error ? "alert" : "status"}>{error ? t.failed : t.loadingData}</div>}
+      {!product && !marine && !history && <div className="notice" role={error ? "alert" : "status"}>{error ? t.failed : t.loadingData}</div>}
       {frame && map && <div className="workspace-grid">
         <section className="map-card" aria-label={t.explorer} data-expanded={expanded}>
           <div className="map-header">
@@ -367,21 +398,30 @@ function App() {
                     setMapState("loading");
                   }}>{value ? t.differenceField : t.absoluteField}</button>)}
               </div>}
-              {isWind && !difference && <div className="vector-controls">
-                <label className="check" title={t.windSampling}>
-                  <input type="checkbox" checked={arrows} onChange={event => setArrows(event.target.checked)} />{t.arrows}
+              {(isWind || marine) && !difference && <div className="vector-controls">
+                <label className="check" title={f.moving}>
+                  <input type="checkbox" checked={moving} onChange={event => {
+                    (marine ? setCurrentMotion : setParticles)(event.target.checked);
+                  }} />{f.particles}
                 </label>
-                {arrows && <select aria-label={t.density} title={t.density} value={spacing}
+                <label className="check" title={marine ? f.marineData : t.windSampling}>
+                  <input type="checkbox" checked={drawArrows} onChange={event => (marine ? setCurrentArrows : setArrows)(event.target.checked)} />{t.arrows}
+                </label>
+                {(moving || drawArrows) && <select aria-label={t.density} title={t.density} value={spacing}
                   onChange={event => setSpacing(Number(event.target.value))}>
                   <option value="54">{t.sparse}</option><option value="37">{t.normal}</option>
                   <option value="26">{t.dense}</option>
                 </select>}
               </div>}
+              {isWind && !difference && <label className="check" title={f.pressureInfo}>
+                <input type="checkbox" checked={isobars} onChange={e => setIsobars(e.target.checked)} />{f.pressure}
+              </label>}
               <label className="check"><input type="checkbox" checked={outlines}
                 onChange={event => setOutlines(event.target.checked)} />{t.outline}</label>
               <label className="check" title={t.gridHint}><input type="checkbox" checked={graticule}
                 onChange={event => setGraticule(event.target.checked)} />{t.graticule}</label>
             </div>
+            {autoFallback && <div className="fallback" role="status">{t.mapUnavailable}</div>}
           </div>
           <div className="map-surface" aria-busy={mapState === "loading"} data-state={mapState}
             data-view={mode} data-region={region}>
@@ -389,11 +429,10 @@ function App() {
               ? <Suspense fallback={null}><Globe {...map} oblique={mode === "oblique"} onFailure={globeFailure} /></Suspense>
               : <CanvasMap {...map} onFailure={flatFailure} />}
             <div className="map-date"><strong>{frameLabel(frame.id)}</strong>
-              <span>{period === "annual" ? isRain ? t.rainTotal : t.annualMean : frame.id.slice(0, 4)}</span></div>
+              <span>{period === "annual" ? isRain ? t.rainTotal : t.annualMean : marine ? f.climate : frame.id.slice(0, 4)}</span></div>
             {mapState !== "ready" && <div className="map-message" role="status">
               {mapState === "loading" ? t.loading : t.flatUnavailable}
             </div>}
-            {autoFallback && mapState === "ready" && <div className="fallback" role="status">{t.mapUnavailable}</div>}
             <div className="map-controls">
               <button type="button" aria-label={expanded ? t.collapse : t.expand} title={expanded ? t.collapse : t.expand}
                 aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>
@@ -412,6 +451,7 @@ function App() {
                 ([value, color], _, all) => color + " " + ((value - all[0][0]) * 100 / (all.at(-1)![0] - all[0][0])) + "%"
               ).join(", ") + ")" }} />
               <div className="legend-ticks">{legendTicks.map(tick => <span key={tick}>{tick}</span>)}</div>
+              {useIsobars && <div className="wind-key isobar-key">{!pressure ? t.loadingData : pressure.lines ? f.pressureKey : f.noPressure}</div>}
               {windUrl && <div className="wind-key" role="status">{!wind ? t.loadingData
                 : !wind.field ? t.windUnavailable : <><b aria-hidden="true">⟶</b> {t.windKey}</>}</div>}
             </div>
@@ -424,8 +464,9 @@ function App() {
             </button>
             <div className="month-track">
               <div className="timeline-head">
-                <label htmlFor="time-slider">{history ? t.historyYear : period === "annual" ? t.timelineAnnual : t.timeline}
-                  <strong>{timeRange}</strong></label>
+                <label htmlFor="time-slider">{marine ? f.byMonth : history ? t.historyYear : period === "annual" ? t.timelineAnnual : t.timeline}
+                  {!marine && <strong>{timeRange}</strong>}</label>
+                {moving && vectors && <span className="motion-note">{f.moving}</span>}
                 {period === "annual" && <select className="year-picker" aria-label={t.year}
                   value={activeIndex} onChange={event => selectFrame(Number(event.target.value))}>
                   {frames.map((item, index) => <option value={index} key={item.id}>{item.id}</option>)}
@@ -437,13 +478,13 @@ function App() {
                 </div>}
               </div>
               <input id="time-slider" type="range" min={0} max={count - 1} step={1} value={activeIndex}
-                aria-valuetext={frameLabel(frame.id) + (period === "monthly" ? " " + frame.id.slice(0, 4) : "")}
+                aria-valuetext={frameLabel(frame.id) + (!marine && period === "monthly" ? " " + frame.id.slice(0, 4) : "")}
                 onChange={event => selectFrame(Number(event.target.value))} />
               <div className="month-ticks" data-period={period}
                 style={{ gridTemplateColumns: "repeat(" + ticks.length + ", minmax(0, 1fr))" }}>
                 {ticks.map(({item, index}) =>
                   <button type="button" key={item.id} className={index === activeIndex ? "current" : ""}
-                    aria-label={frameLabel(item.id) + (period === "monthly" ? " " + item.id.slice(0, 4) : "")}
+                    aria-label={frameLabel(item.id) + (!marine && period === "monthly" ? " " + item.id.slice(0, 4) : "")}
                     aria-current={index === activeIndex ? "date" : undefined}
                     onClick={() => selectFrame(index)}>{frameLabel(item.id, "short").replace(".", "")}</button>
                 )}
@@ -479,11 +520,15 @@ function App() {
             {!difference && other && <div className="comparison-value">
               <span>{other.scenario.label}</span><strong>{num(otherValue)} {units}</strong>
             </div>}
-            {series ? <p className="native">{series.native_cell ? <>{t.native} <strong>{pair(series.native_cell)}</strong></>
+            {series ? <p className="native">{series.native_cell ? <>{marine ? f.cell : t.native} <strong>{pair(series.native_cell)}</strong></>
               : t.outsideGrid}</p>
-              : <p className="native" role="status">{(derivedPath ? activeDerived : seriesError)
+              : <p className="native" role="status">{(marine ? currents === null : derivedPath ? activeDerived : seriesError)
                 ? t.seriesFailed : t.loadingSeries}</p>}
             {history && selectedValue === null && <p className="native">{t.noCell}</p>}
+            {marine && selectedValue === null && <p className="native">{f.marineMissing}</p>}
+            {marine && selectedPoint?.toward_deg != null && <div className="comparison-value">
+              <span>{f.toward}</span><strong>{selectedPoint.toward_deg}°</strong>
+            </div>}
             {isWind && !difference && selectedPoint && selectedPoint.value !== null && <div className="wind-readout">
               <svg className="wind-dial" viewBox="-36 -36 72 72" aria-hidden="true">
                 <circle r="28" fill="#102536" stroke="#486579" />
@@ -503,9 +548,9 @@ function App() {
               {series && <SeriesChart values={series.values.map(item => item.value)}
                 comparison={otherSeries?.values.map(item => item.value)} active={activeIndex}
                 dates={frames.map(item => frameLabel(item.id))}
-                names={history ? [t.localAnomaly] : difference ? [t.differenceOrder] : otherSeries && other
+                names={marine ? [f.velocity] : history ? [t.localAnomaly] : difference ? [t.differenceOrder] : otherSeries && other
                   ? [product.scenario.label, other.scenario.label] : [product.scenario.label]}
-                label={[titlePeriod, history ? t.localAnomaly : difference ? t.differenceOrder : product.scenario.label,
+                label={[titlePeriod, marine ? f.velocity : history ? t.localAnomaly : difference ? t.differenceOrder : product.scenario.label,
                   otherSeries && other?.scenario.label].filter(Boolean).join(" · ")}
                 units={units} format={num} onSelect={selectFrame} />}
               {otherSeries && <div className="series-key"><span>{product.scenario.label}</span>
@@ -519,7 +564,14 @@ function App() {
             {history && series && <div className="series-downloads">
               <a href={API + derivedPath + "&export=true"} download="hadcrut5-annual.json">{t.historyExport}</a>
             </div>}
-            {series && !history && !difference && <div className="series-downloads" role="group" aria-label={t.downloadSeries}>
+            {marine && series && <div className="series-downloads"><a download="NOAA-GDP-current.json"
+              href={"data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify({
+                units: series.units, values: series.values, aggregated_cell: series.native_cell,
+                query: selected, source: "NOAA GDP 3.10, monthly means through February 2023",
+                citation: "https://doi.org/10.1016/j.dsr.2017.04.009", license: "https://creativecommons.org/licenses/by/4.0/",
+                method: "Complete 2x2 area means. Speed cm/s, components m/s, bearing toward clockwise from north."
+              }))}>{f.exportSeries} ↓</a></div>}
+            {series && !marine && !history && !difference && <div className="series-downloads" role="group" aria-label={t.downloadSeries}>
               {[product, ...(other && otherSeries ? [other] : [])].map(item =>
                 <a key={item.id} href={API + "/series?" + new URLSearchParams({
                   lat: String(selected.lat), lon: String(selected.lon), model: item.model.id,
@@ -536,7 +588,13 @@ function App() {
             </details>
           </section>
 
-          {history ? <section className="panel context-panel">
+          {marine ? <section className="panel context-panel">
+            <h2>NOAA · Global Drifter Program</h2>
+            <p className="native">{f.marineData}</p>
+            <div className="source-details"><a href="https://doi.org/10.1016/j.dsr.2017.04.009">Laurindo et al. (2017) ↗</a>
+              <a href="https://erddap.aoml.noaa.gov/gdp/erddap/griddap/drifter_monthlymeans.html">NOAA / AOML · CC BY 4.0 ↗</a>
+              <a href="/flow/manifest.json" download>{f.manifest} ↓</a></div>
+          </section> : history ? <section className="panel context-panel">
             <h2>{history.id}</h2>
             <p className="native">{t.historyMethod}</p>
             <details className="source-details">
@@ -552,6 +610,7 @@ function App() {
               : <div className="global-row"><span>{isWind ? t.windMean : product.spatial_support
               && product.spatial_support.coverage_fraction < 0.999999 ? t.globalCovered : t.global}</span>
               <strong>{num(isRain ? frame.global_mean_mm : isWind ? frame.global_mean_mps : frame.global_mean_c)} <small>{units}</small></strong></div>}
+            {useIsobars && <p className="native">{f.pressureInfo} <a download href="/flow/manifest.json">{f.manifest} ↓</a></p>}
             <h2>{t.dataset}</h2>
             <dl className="facts">
               <div><dt>{t.model}</dt><dd>{product.model.id}</dd></div>

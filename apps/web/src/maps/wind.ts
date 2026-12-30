@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Location } from "../types";
 
 export type WindField = {
+  ocean?: boolean;
   lat: Float64Array; lon: Float64Array; east: Float64Array; north: Float64Array;
 };
 
@@ -43,7 +44,7 @@ function index(bounds: Float64Array, value: number) {
 
 export function cell(field: WindField, { lon, lat }: Location) {
   if (!Number.isFinite(lon) || !Number.isFinite(lat) ||
-      Math.abs(lat) > 75 || lat < field.lat[0] || lat > field.lat.at(-1)!) return -1;
+      (!field.ocean && Math.abs(lat) > 75) || lat < field.lat[0] || lat > field.lat.at(-1)!) return -1;
   const west = field.lon[0];
   const wrapped = west + ((lon - west) % 360 + 360) % 360;
   return index(field.lat, lat) * (field.lon.length - 1) + index(field.lon, wrapped);
@@ -79,13 +80,13 @@ export function drawWind(ctx: CanvasRenderingContext2D, width: number, height: n
     const i = cell(field, at);
     if (i < 0 || visited.has(i)) return;
     const u = field.east[i], v = field.north[i], speed = Math.hypot(u, v);
-    if (!Number.isFinite(speed) || speed < .1) return;
+    if (!Number.isFinite(speed) || speed < (field.ocean ? .005 : .1)) return;
     const d = direction(at, u / speed, v / speed);
     if (!d) return;
     const norm = Math.hypot(d.x, d.y);
     if (!Number.isFinite(norm) || norm < 1e-6) return;
     const dx = d.x / norm, dy = d.y / norm;
-    const r = length * (.43 + .57 * Math.min(speed / 15, 1)) / 2;
+    const r = length * (.43 + .57 * Math.min(speed / (field.ocean ? .6 : 15), 1)) / 2;
     const wing = Math.min(5.5, r * .8);
     const offset = highlight ? r + 10 : 0;
     const tx = x + (r + offset) * dx, ty = y + (r + offset) * dy;

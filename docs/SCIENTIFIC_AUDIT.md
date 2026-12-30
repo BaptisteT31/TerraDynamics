@@ -1,5 +1,7 @@
 # TerraDynamics scientific and product audit
 
+**30 December 2026 follow-up.** Item 19 now includes an [external historical comparison](../experiments/FLOW.md) against GPCP. The smaller mean bias and the smaller spatial error occur in different models across 60°S–60°N. Repeat with additional members and a second reference before attributing these differences to model structure.
+
 **29 December 2026 follow-up.** The [precipitation and ocean record](../experiments/WATER.md) documents numerical checks for item 19 and a separate comparison against HadSST4. The next tests should compare historical precipitation against observations and quantify the sensitivity of marine slopes to model members and observational uncertainty. The original findings below retain their audit scope.
 
 ## Scope and verdict

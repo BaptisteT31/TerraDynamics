@@ -22,12 +22,13 @@ export type Product = {
   id: string;
   revision: string;
   scenario: { id: string; label: string };
-  model: { id: string; member: string; nominal_resolution: string; shape: [number, number] };
+  model: { id: string; member: string; grid_label: string; nominal_resolution: string; shape: [number, number] };
   variable: { id: Variable; height_m: number | null; units: string; source_units: string; calendar: string };
   spatial_support?: { latitude_bounds: [number, number]; coverage_fraction: number };
   render: { size: [number, number]; palette: [number, string][]; monthly_palette?: [number, string][] };
   frames: Frame[];
   sources: {
+    files: Record<string, { sha256: string }>;
     cmip6: { licence: string; version: string; documentation: string; terms: string };
     coastline: { name: string; terms: string };
   };
@@ -53,13 +54,15 @@ export type Series = {
   units: string;
   values: Array<{
     id: string; value: number | null; eastward_mps?: number | null;
-    northward_mps?: number | null; from_deg?: number | null;
+    northward_mps?: number | null; from_deg?: number | null; toward_deg?: number | null;
   }>;
 };
 
 export type MapProps = {
   frameUrl: string;
   wind?: import("./maps/wind").WindField;
+  particles?: import("./maps/wind").WindField;
+  pressure?: import("./maps/flow").Isobar[];
   spacing: number;
   graticule: boolean;
   selected: Location;

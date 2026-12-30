@@ -3,6 +3,7 @@ import type { PointerEvent } from "react";
 import type { Coastline, MapProps } from "../types";
 import { COASTLINE_URL, views } from "./views";
 import { drawWind, flatDirection } from "./wind";
+import { animate, drawPressure } from "./flow";
 import { drawPin, gridLines, strokeCoast, strokeGrid } from "./ink";
 
 type View = { left: number; top: number; width: number; height: number };
@@ -10,8 +11,9 @@ const INITIAL = { zoom: 1, lat: 0, lon: 0 };
 const wrapLongitude = (value: number) => ((value + 180) % 360 + 360) % 360 - 180;
 
 export function CanvasMap({ frameUrl, selected, outlines, onReady, onFailure, onSelect,
-                            cameraAction, label, region, wind, spacing, graticule }: MapProps) {
+                            cameraAction, label, region, wind, spacing, graticule, particles, pressure }: MapProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const trails = useRef<HTMLCanvasElement>(null);
   const viewport = useRef<View | null>(null);
   const [camera, setCamera] = useState(INITIAL);
   const [dragging, setDragging] = useState(false);
@@ -81,7 +83,9 @@ export function CanvasMap({ frameUrl, selected, outlines, onReady, onFailure, on
     const element = canvas.current;
     const context = element?.getContext("2d");
     if (!element || !context || !image) return;
+    let stop: (() => void) | undefined;
     function draw() {
+      stop?.();
       if (!element || !context || !image) return;
       const client = element.getBoundingClientRect();
       if (client.width === 0 || client.height === 0) return;
@@ -119,18 +123,26 @@ export function CanvasMap({ frameUrl, selected, outlines, onReady, onFailure, on
         }
         if (x + pinX >= 0 && x + pinX <= client.width) pin = { x: x + pinX, y: pinY };
       }
-      const count = wind ? drawWind(context, client.width, client.height, wind, spacing, (x, y) => {
-        if (camera.zoom === 1 && (x < left + 12 || x > left + mapWidth - 12)) return;
+      const locate = (x: number, y: number) => {
+        if (y < top || y > top + mapHeight ||
+            (camera.zoom === 1 && (x < left || x > left + mapWidth))) return;
         return { lon: wrapLongitude((x - left) * 360 / mapWidth - 180), lat: 90 - (y - top) * 180 / mapHeight };
-      }, flatDirection, pin, selected) : 0;
+      };
+      const project = (lon: number, lat: number) => ({
+        x: client.width / 2 + wrapLongitude(lon - camera.lon) * mapWidth / 360,
+        y: top + (90 - lat) * mapHeight / 180,
+      });
+      element.dataset.isobars = String(pressure ? drawPressure(context, pressure, project, client.width, client.height) : 0);
+      if (trails.current) stop = animate(trails.current, particles, spacing, project, locate);
+      const count = wind ? drawWind(context, client.width, client.height, wind, spacing, locate, flatDirection, pin, selected) : 0;
       element.dataset.arrows = String(count);
       if (pin) drawPin(context, pin.x, pin.y);
     }
     const observer = new ResizeObserver(draw);
     observer.observe(element);
     draw();
-    return () => observer.disconnect();
-  }, [image, camera, selected, outlines, coastPath, graticule, gridPath, wind, spacing]);
+    return () => { observer.disconnect(); stop?.(); };
+  }, [image, camera, selected, outlines, coastPath, graticule, gridPath, wind, spacing, pressure, particles]);
 
   function startPointer(event: PointerEvent<HTMLCanvasElement>) {
     if (!event.isPrimary || event.button !== 0) return;
@@ -178,8 +190,9 @@ export function CanvasMap({ frameUrl, selected, outlines, onReady, onFailure, on
     onSelect({ lat: 90 - y / view.height * 180, lon });
   }
 
-  return <canvas className="flat-canvas" ref={canvas} aria-label={label}
+  return <><canvas className="flat-canvas" ref={canvas} aria-label={label}
     data-pannable={camera.zoom > 1} data-dragging={dragging}
     onPointerDown={startPointer} onPointerMove={movePointer} onPointerUp={finishPointer}
-    onPointerCancel={cancelPointer} onLostPointerCapture={cancelPointer} />;
+    onPointerCancel={cancelPointer} onLostPointerCapture={cancelPointer} />
+    <canvas className="flow-trails" ref={trails} aria-hidden="true" /></>;
 }

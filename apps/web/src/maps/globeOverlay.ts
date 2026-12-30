@@ -3,12 +3,13 @@ import type { Viewer } from "cesium";
 import type { MapProps } from "../types";
 import { drawPin, gridLines, strokeCoast, strokeGrid } from "./ink";
 import { drawWind, tangent } from "./wind";
+import { animate, drawPressure } from "./flow";
 
 const earth = Ellipsoid.WGS84;
 const R = earth.maximumRadius;
 const degree = Math.PI / 180;
 type Lines = Float64Array[];
-type Options = Pick<MapProps, "graticule" | "outlines" | "selected" | "wind" | "spacing">;
+type Options = Pick<MapProps, "graticule" | "outlines" | "selected" | "wind" | "spacing" | "particles" | "pressure">;
 
 // Store both Earth-fixed coordinates and Columbus-view plane coordinates once.
 export function prepareLines(lines: [number, number][][]): Lines {
@@ -28,7 +29,8 @@ export function prepareLines(lines: [number, number][][]): Lines {
 const grid = prepareLines(gridLines);
 
 export function renderOverlay(viewer: Viewer, canvas: HTMLCanvasElement, coast: Lines | undefined,
-                              { selected, wind, spacing, outlines, graticule }: Options) {
+                              { selected, wind, spacing, outlines, graticule, particles, pressure }: Options,
+                              trails: HTMLCanvasElement) {
   const ctx = canvas.getContext("2d");
   const width = canvas.clientWidth, height = canvas.clientHeight;
   if (!ctx || !width || !height) return;
@@ -116,7 +118,15 @@ export function renderOverlay(viewer: Viewer, canvas: HTMLCanvasElement, coast: 
   const pin = showPin ? { x: sx, y: sy } : undefined;
   const screen = new Cartesian2();
   const hit = new Cartesian3();
-  const count = wind ? drawWind(ctx, width, height, wind, spacing, (x, y) => {
+  const position = new Cartesian3();
+  const toScreen = (lon: number, lat: number) => {
+    Cartesian3.fromDegrees(lon, lat, 0, earth, position);
+    const visible = plane ? project(0, lon * degree * R, lat * degree * R)
+      : project(position.x, position.y, position.z);
+    return visible ? { x: sx, y: sy } : undefined;
+  };
+  canvas.dataset.isobars = String(pressure ? drawPressure(ctx, pressure, toScreen, width, height) : 0);
+  const locate = (x: number, y: number) => {
     screen.x = x; screen.y = y;
     if (!camera.pickEllipsoid(screen, earth, hit)) return;
     if (!plane) {
@@ -126,7 +136,8 @@ export function renderOverlay(viewer: Viewer, canvas: HTMLCanvasElement, coast: 
     }
     const geo = earth.cartesianToCartographic(hit);
     return { lon: Angle.toDegrees(geo.longitude), lat: Angle.toDegrees(geo.latitude) };
-  }, ({ lat, lon }, u, v) => {
+  };
+  const count = wind ? drawWind(ctx, width, height, wind, spacing, locate, ({ lat, lon }, u, v) => {
     const x = lon * degree, y = lat * degree;
     Cartesian3.fromDegrees(lon, lat, 0, earth, hit);
     // Project the local east/north tangent, including camera rotation and perspective.
@@ -142,4 +153,5 @@ export function renderOverlay(viewer: Viewer, canvas: HTMLCanvasElement, coast: 
   }, pin, selected) : 0;
   canvas.dataset.arrows = String(count);
   if (pin) drawPin(ctx, pin.x, pin.y);
+  return animate(trails, particles, spacing, toScreen, locate);
 }

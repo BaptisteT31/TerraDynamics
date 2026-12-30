@@ -138,12 +138,12 @@ body:has(.map-card[data-expanded=true]) { overflow: hidden; }
   border: 1px solid #3c5265; border-radius: 6px; font-weight: 500; font-size: 21px; color: #dae7f0;
 }
 .map-controls button:hover { background: #30475a; }
-.map-message, .fallback {
+.map-message {
   position: absolute; left: 50%; transform: translateX(-50%); top: 46%; max-width: 80%;
   color: #eaf1f7; font-size: 13px; text-align: center; border-radius: 6px;
   padding: 9px 13px; background: #152537e9; border: 1px solid #3b5365; pointer-events: none;
 }
-.fallback { top: 12px; width: max-content; }
+.fallback { flex: 1 0 100%; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .legend {
   position: absolute; left: 19px; bottom: 19px; width: min(250px, 60%);
   color: #d3deea; background: #101c2aeb; border: 1px solid #34485b; border-radius: 7px;
@@ -245,8 +245,6 @@ details summary { color: #afc8d8; cursor: pointer; font-size: 12px; font-weight:
   .map-date strong { font-size: 18px; }
   .map-controls { right: 10px; top: 10px; }
   .map-controls button { width: 31px; height: 31px; }
-  .fallback { top: 54px; left: 12px; transform: none; max-width: calc(100% - 60px);
-    text-align: left; font-size: 11px; }
   .legend { left: 10px; bottom: 12px; max-width: 175px; padding: 6px 7px; font-size: 10px; }
   .inspector { gap: 12px; }
   .timeline { gap: 8px; padding-inline: 10px; }
