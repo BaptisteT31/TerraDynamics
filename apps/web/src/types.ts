@@ -59,12 +59,15 @@ export type Series = {
 
 export type MapProps = {
   frameUrl: string;
+  wind?: import("./maps/wind").WindField;
+  spacing: number;
+  graticule: boolean;
   selected: Location;
   outlines: boolean;
   onSelect: (location: Location) => void;
   onReady: () => void;
   onFailure: () => void;
-  cameraAction: { id: number; kind: "in" | "out" | "home" };
+  cameraAction: { id: number; kind: "in" | "out" | "home" | "focus" };
   label: string;
   region: Region;
 };

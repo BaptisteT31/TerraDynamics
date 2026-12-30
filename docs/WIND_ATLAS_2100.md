@@ -5,7 +5,7 @@ The atlas includes twelve monthly MIROC6 wind frames for 2100 in each of SSP2-4.
 ## Reading the map and point series
 
 - Colour shows the magnitude of the monthly mean vector at each cell, calculated from the source components as `sqrt(u² + v²)`. The colour scale saturates at 15 m/s and point queries retain higher magnitudes when present.
-- The optional arrows point along the flow. Their screen direction uses the local longitude correction for the equiangular image, and their size grows up to a display cap. Symbols are sampled every 8 native latitude rows and 12 longitude columns, within ±75°, for legibility. Norms below 0.1 m/s retain their scalar value and omit symbols.
+- Arrows point along the flow. The turquoise arrow uses the selected point's cell. The inspector dial also points downwind with north up, while the numerical bearing gives the wind origin. Norms below 0.1 m/s retain their scalar value and omit symbols. Symbols are limited to ±75°. The interactive [vector layer](../experiments/VECTOR_DISPLAY.md) samples visible cells as the camera moves. Legacy PNG downloads with `arrows=true` retain their original spacing of eight latitude rows and twelve longitude columns.
 - A point query returns the signed eastward and northward components in m/s, vector magnitude and wind origin in degrees clockwise from geographic north. For example, an eastward flow originates from 270°. Missing component values leave the vector undefined. A zero vector has no origin direction.
 - Both scenarios use matching cell bounds and monthly support. Scenario curves share the native cell, horizontal period and vertical level for this product. The inspector reports the spherical area-weighted mean over valid cell magnitudes.
 

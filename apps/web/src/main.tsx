@@ -2,12 +2,13 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react
 import type { FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { CanvasMap } from "./maps/CanvasMap";
+import { useWind } from "./maps/wind";
 import { views } from "./maps/views";
 import type { MapView, Region } from "./maps/views";
 import { SeriesChart } from "./SeriesChart";
 import { evaluationCopy } from "./evaluationCopy";
 import { API, DEFAULT_LOCATION } from "./types";
-import type { Catalog, Location, Period, Series, Variable } from "./types";
+import type { Catalog, Location, MapProps, Period, Series, Variable } from "./types";
 import { copy, monthLabel } from "./i18n";
 import type { Language } from "./i18n";
 import "./style.css";
@@ -15,7 +16,7 @@ import "./style.css";
 const Globe = lazy(() => import("./maps/CesiumMap"));
 const Evaluation = lazy(() => import("./Evaluation"));
 const Ocean = lazy(() => import("./Ocean"));
-type CameraAction = { id: number; kind: "in" | "out" | "home" };
+type CameraAction = MapProps["cameraAction"];
 
 async function get<T>(path: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(API + path, { signal });
@@ -40,6 +41,15 @@ function App() {
   const isWind = !history && activeVariable === "wind";
   const isRain = !history && activeVariable === "pr";
   const [arrows, setArrows] = useState(true);
+  const [spacing, setSpacing] = useState(37);
+  const [graticule, setGraticule] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    if (!expanded) return;
+    const close = (e: KeyboardEvent) => { if (e.key === "Escape") setExpanded(false); };
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [expanded]);
   const [model, setModel] = useState("MIROC6");
   const [scenario, setScenario] = useState("ssp245");
   const modelOptions = useMemo(() => [...new Set(variableProducts.map(item => item.model.id))],
@@ -231,14 +241,17 @@ function App() {
     return bound + (value > 0 ? "+" : "") + value;
   }) : isRain ? (period === "annual" ? ["0", "1000", "2000", "3000", "≥4000"] : ["0", "100", "200", "300", "≥400"])
     : isWind ? ["0", "3", "6", "9", "12", "≥15"] : ["≤−55", "−30", "−5", "20", "≥45"];
+  const windUrl = !evaluating && isWind && arrows && !difference && frame && product
+    ? API + "/wind/" + frame.id + ".bin?" + new URLSearchParams({
+      scenario: product.scenario.id, model: product.model.id }) : undefined;
+  const wind = useWind(windUrl, product?.revision);
   const map = frame && (product || history) ? {
     frameUrl: history ? API + "/history/frames/" + frame.id + ".png"
       : difference ? API + "/difference/frames/" + frame.id + ".png?" + differenceQuery
       : API + "/frames/" + frame.id + ".png?" + new URLSearchParams({
       scenario: product.scenario.id, model: product.model.id, variable: activeVariable,
-      ...(isWind ? { arrows: String(arrows) } : {}),
     }),
-    selected, outlines, onSelect: setSelected, onReady: ready,
+    selected, outlines, wind: wind?.field, spacing, graticule, onSelect: setSelected, onReady: ready,
     cameraAction, region, label: history || difference || isRain ? legend : isWind ? t.windMapLabel : t.mapLabel,
   } : null;
 
@@ -329,7 +342,7 @@ function App() {
       </div>
       {!product && !history && <div className="notice" role={error ? "alert" : "status"}>{error ? t.failed : t.loadingData}</div>}
       {frame && map && <div className="workspace-grid">
-        <section className="map-card" aria-label={t.explorer}>
+        <section className="map-card" aria-label={t.explorer} data-expanded={expanded}>
           <div className="map-header">
             <div className="map-navigation">
               <div className="switch view-switch" role="group" aria-label={t.mapViews}>
@@ -354,14 +367,20 @@ function App() {
                     setMapState("loading");
                   }}>{value ? t.differenceField : t.absoluteField}</button>)}
               </div>}
-              {isWind && !difference && <label className="check" title={t.windMethod}>
-                <input type="checkbox" checked={arrows} onChange={event => {
-                  setArrows(event.target.checked);
-                  setMapState("loading");
-                }} />{t.arrows}
-              </label>}
+              {isWind && !difference && <div className="vector-controls">
+                <label className="check" title={t.windSampling}>
+                  <input type="checkbox" checked={arrows} onChange={event => setArrows(event.target.checked)} />{t.arrows}
+                </label>
+                {arrows && <select aria-label={t.density} title={t.density} value={spacing}
+                  onChange={event => setSpacing(Number(event.target.value))}>
+                  <option value="54">{t.sparse}</option><option value="37">{t.normal}</option>
+                  <option value="26">{t.dense}</option>
+                </select>}
+              </div>}
               <label className="check"><input type="checkbox" checked={outlines}
                 onChange={event => setOutlines(event.target.checked)} />{t.outline}</label>
+              <label className="check" title={t.gridHint}><input type="checkbox" checked={graticule}
+                onChange={event => setGraticule(event.target.checked)} />{t.graticule}</label>
             </div>
           </div>
           <div className="map-surface" aria-busy={mapState === "loading"} data-state={mapState}
@@ -376,6 +395,13 @@ function App() {
             </div>}
             {autoFallback && mapState === "ready" && <div className="fallback" role="status">{t.mapUnavailable}</div>}
             <div className="map-controls">
+              <button type="button" aria-label={expanded ? t.collapse : t.expand} title={expanded ? t.collapse : t.expand}
+                aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d={expanded ? "M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6" : "M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"} />
+                </svg>
+              </button>
               <button type="button" aria-label={t.zoomIn} title={t.zoomIn} onClick={() => changeCamera("in")}>+</button>
               <button type="button" aria-label={t.zoomOut} title={t.zoomOut} onClick={() => changeCamera("out")}>−</button>
               <button type="button" aria-label={t.reset} title={t.reset} onClick={() => changeCamera("home")}>⌾</button>
@@ -386,6 +412,8 @@ function App() {
                 ([value, color], _, all) => color + " " + ((value - all[0][0]) * 100 / (all.at(-1)![0] - all[0][0])) + "%"
               ).join(", ") + ")" }} />
               <div className="legend-ticks">{legendTicks.map(tick => <span key={tick}>{tick}</span>)}</div>
+              {windUrl && <div className="wind-key" role="status">{!wind ? t.loadingData
+                : !wind.field ? t.windUnavailable : <><b aria-hidden="true">⟶</b> {t.windKey}</>}</div>}
             </div>
             {outlines && <span className="attribution">Natural Earth · 1:50M</span>}
           </div>
@@ -437,7 +465,10 @@ function App() {
             <p className="native">{t.areaValid} · {num((frame.area_fraction ?? 0) * 100)} %</p>
           </section>}
           <section className="panel point-panel">
-            <p className="eyebrow"><span className="target-icon" aria-hidden="true">⌖</span> {t.selected}</p>
+            <div className="point-actions">
+              <p className="eyebrow"><span className="target-icon" aria-hidden="true">⌖</span> {t.selected}</p>
+              <button onClick={() => changeCamera("focus")}>{t.centerPoint}</button>
+            </div>
             <h2>{selectedPilot ? t.location : pair(selected)}</h2>
             <p className="coords">{selectedPilot ? pair(selected) : t.help}</p>
             {difference && <p className="native">{t.differenceOrder}</p>}
@@ -453,12 +484,20 @@ function App() {
               : <p className="native" role="status">{(derivedPath ? activeDerived : seriesError)
                 ? t.seriesFailed : t.loadingSeries}</p>}
             {history && selectedValue === null && <p className="native">{t.noCell}</p>}
-            {isWind && !difference && selectedPoint && selectedPoint.value !== null && <dl className="facts wind-components">
+            {isWind && !difference && selectedPoint && selectedPoint.value !== null && <div className="wind-readout">
+              <svg className="wind-dial" viewBox="-36 -36 72 72" aria-hidden="true">
+                <circle r="28" fill="#102536" stroke="#486579" />
+                <circle r="25" fill="none" stroke="#7296ac" strokeWidth="4" strokeDasharray="1 8.82" />
+                <text x="0" y="-19" textAnchor="middle" fill="#cfe4ee" fontSize="9">{t.north}</text>
+                {selectedPoint.from_deg != null && <path transform={"rotate(" + (selectedPoint.from_deg + 180) + ")"}
+                  d="M0 -17L7 9L0 5L-7 9Z" fill="#85f8dd" />}
+              </svg>
+              <dl className="facts wind-components">
               <div><dt>{t.eastward}</dt><dd>{num(selectedPoint.eastward_mps)} m/s</dd></div>
               <div><dt>{t.northward}</dt><dd>{num(selectedPoint.northward_mps)} m/s</dd></div>
               <div><dt title={t.directionHint}>{t.directionFrom}</dt><dd>{selectedPoint.from_deg == null
                 ? "—" : selectedPoint.from_deg + "°"}</dd></div>
-            </dl>}
+            </dl></div>}
             <div className="chart-section">
               <div className="chart-heading"><h3>{titlePeriod}</h3><span>{timeRange}</span></div>
               {series && <SeriesChart values={series.values.map(item => item.value)}
@@ -531,7 +570,7 @@ function App() {
                   style: "percent", maximumFractionDigits: 3,
                 }).format(product.spatial_support.coverage_fraction)}</dd></div>}
               </dl>
-              <p>{t.method} {isRain ? t.rainMethod : isWind ? t.windMethod : period === "annual" && t.annualMethod}</p>
+              <p>{t.method} {isRain ? t.rainMethod : isWind ? t.windMethod + " " + t.windSampling : period === "annual" && t.annualMethod}</p>
               <a href={product.sources.cmip6.documentation} target="_blank" rel="noreferrer">{t.literature} ↗</a>
               <a href={API + "/manifest?" + new URLSearchParams({
                 scenario: product.scenario.id, model: product.model.id, variable: activeVariable,

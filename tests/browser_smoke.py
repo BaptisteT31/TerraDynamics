@@ -307,9 +307,9 @@ def smoke(browser, base_url, screenshots, use_globe):
         page.get_by_role("button", name="Température", exact=True).click()
     wind = page.get_by_role("button", name="Vent", exact=True)
     if wind.count():
-        with page.expect_response(lambda reply: "variable=wind" in reply.url
-                                  and "arrows=true" in reply.url):
+        with page.expect_response(lambda reply: "/wind/2100-07.bin?" in reply.url) as wind_data:
             wind.click()
+        assert wind_data.value.ok
         expect(page.get_by_role("heading", name="Vent de surface")).to_be_visible()
         expect(page.locator(".measurement")).to_contain_text("m/s")
         expect(page.locator(".wind-components")).to_contain_text("Provenance du vent")
@@ -317,17 +317,36 @@ def smoke(browser, base_url, screenshots, use_globe):
         arrow_toggle = page.get_by_role("checkbox", name="Flèches", exact=True)
         expect(arrow_toggle).to_be_checked()
         expect(page.locator(".map-message")).to_have_count(0)
+        expect(flat).to_have_attribute("data-arrows", re.compile("[1-9][0-9]+"))
+        density = page.get_by_label("Densité des flèches")
+        initial = int(flat.get_attribute("data-arrows"))
+        density.select_option("26")
+        expect(flat).not_to_have_attribute("data-arrows", str(initial))
+        assert int(flat.get_attribute("data-arrows")) > initial
+        density.select_option("37")
+        expect(flat).to_have_attribute("data-arrows", str(initial))
         page.screenshot(path=screenshots / "wind-flat.png", animations="disabled")
+        page.get_by_role("button", name="Centrer", exact=True).click()
+        expect(flat).to_have_attribute("data-pannable", "true")
         if use_globe:
             page.get_by_role("button", name="Globe 3D").click()
             expect(page.locator('[data-renderer="cesium"] canvas')).to_be_visible(timeout=25_000)
             expect(page.locator(".map-message")).to_have_count(0)
+            overlay = page.locator(".globe-overlay")
+            expect(overlay).to_have_attribute("data-arrows", re.compile("[1-9][0-9]+"))
             page.screenshot(path=screenshots / "wind-globe.png", animations="disabled")
+            page.get_by_role("checkbox", name="Grille", exact=True).check()
+            page.get_by_role("button", name="Agrandir la carte").click()
+            expect(page.locator(".map-card")).to_have_attribute("data-expanded", "true")
+            page.keyboard.press("Escape")
+            expect(page.locator(".map-card")).to_have_attribute("data-expanded", "false")
+            page.get_by_role("checkbox", name="Grille", exact=True).uncheck()
+            page.get_by_role("button", name="Centrer", exact=True).click()
+            expect(overlay).to_have_attribute("data-arrows", re.compile("[1-9][0-9]{2,}"))
             page.get_by_role("button", name="Carte 2D").click()
             expect(page.locator(".map-message")).to_have_count(0)
-        with page.expect_response(lambda reply: "variable=wind" in reply.url
-                                  and "arrows=false" in reply.url):
-            arrow_toggle.uncheck()
+        arrow_toggle.uncheck()
+        expect(flat).to_have_attribute("data-arrows", "0")
         expect(page.locator(".map-message")).to_have_count(0)
         page.get_by_text("Données et méthode", exact=True).click()
         with page.expect_download() as downloaded:

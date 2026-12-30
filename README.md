@@ -36,6 +36,8 @@ Open [the local explorer](http://127.0.0.1:8765/). The asset command checks pinn
 
 The map toolbar switches between the 3D globe, the 2D reference map and the oblique perspective. Choose a regional framing with the region selector, and drag a zoomed 2D map to pan. All three views use the same local [Natural Earth 1:50m display coastline](experiments/ATLAS_VIEWS.md).
 
+Use the expand button for a larger map, Escape to return, and **Center** in the inspector to focus on the selected point. The optional grid marks 30° intervals. In the wind layer choose sparse, regular or dense arrows. The [screen-space arrows](experiments/VECTOR_DISPLAY.md) point downwind and adapt to the camera. The numerical bearing reports the direction the wind comes from.
+
 For an offline point query, use `terra point 46.16 -1.22 --model MPI-ESM1-2-LR --scenario ssp585 --period annual` in the environment. Limit acquisition or preparation with `--model MIROC6` or `--model MPI-ESM1-2-LR`, `--scenario ssp245` or `--scenario ssp585`, and `--variable tas`, `--variable pr` or `--variable wind`. Existing monthly MIROC6 products remain readable. The server loads a snapshot of the active revisions at startup. Restart it after rebuilding a revision.
 
 ## Point series exports

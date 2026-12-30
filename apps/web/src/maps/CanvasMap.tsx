@@ -2,13 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import type { Coastline, MapProps } from "../types";
 import { COASTLINE_URL, views } from "./views";
+import { drawWind, flatDirection } from "./wind";
+import { drawPin, gridLines, strokeCoast, strokeGrid } from "./ink";
 
 type View = { left: number; top: number; width: number; height: number };
 const INITIAL = { zoom: 1, lat: 0, lon: 0 };
 const wrapLongitude = (value: number) => ((value + 180) % 360 + 360) % 360 - 180;
 
 export function CanvasMap({ frameUrl, selected, outlines, onReady, onFailure, onSelect,
-                            cameraAction, label, region }: MapProps) {
+                            cameraAction, label, region, wind, spacing, graticule }: MapProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const viewport = useRef<View | null>(null);
   const [camera, setCamera] = useState(INITIAL);
@@ -33,6 +35,15 @@ export function CanvasMap({ frameUrl, selected, outlines, onReady, onFailure, on
       .then(setCoastline)
       .catch(() => undefined);
     return () => request.abort();
+  }, []);
+
+  const gridPath = useMemo(() => {
+    const path = new Path2D();
+    for (const line of gridLines) {
+      path.moveTo(line[0][0] + 180, 90 - line[0][1]);
+      for (const [lon, lat] of line) path.lineTo(lon + 180, 90 - lat);
+    }
+    return path;
   }, []);
 
   const coastPath = useMemo(() => {
@@ -60,10 +71,11 @@ export function CanvasMap({ frameUrl, selected, outlines, onReady, onFailure, on
     appliedAction.current = cameraAction.id;
     setCamera(view => {
       if (cameraAction.kind === "home") return region === "world" ? INITIAL : views[region];
+      if (cameraAction.kind === "focus") return { ...selected, zoom: Math.max(view.zoom, 4) };
       const zoom = Math.min(7.5, Math.max(1, view.zoom * (cameraAction.kind === "in" ? 1.35 : 1 / 1.35)));
       return zoom <= 1 ? INITIAL : { ...view, zoom };
     });
-  }, [cameraAction, region]);
+  }, [cameraAction, region, selected]);
 
   useEffect(() => {
     const element = canvas.current;
@@ -73,7 +85,7 @@ export function CanvasMap({ frameUrl, selected, outlines, onReady, onFailure, on
       if (!element || !context || !image) return;
       const client = element.getBoundingClientRect();
       if (client.width === 0 || client.height === 0) return;
-      const ratio = Math.min(2, window.devicePixelRatio || 1);
+      const ratio = Math.min(2, Math.max(1.5, window.devicePixelRatio || 1));
       const width = Math.round(client.width * ratio);
       const height = Math.round(client.height * ratio);
       element.width = width;
@@ -91,38 +103,34 @@ export function CanvasMap({ frameUrl, selected, outlines, onReady, onFailure, on
       const pinX = (selected.lon + 180) * mapWidth / 360;
       const pinY = top + (90 - selected.lat) * mapHeight / 180;
       context.imageSmoothingEnabled = false;
-      for (const shift of camera.zoom === 1 ? [0] : [-1, 0, 1]) {
+      const shifts = camera.zoom === 1 ? [0] : [-1, 0, 1];
+      let pin: { x: number; y: number } | undefined;
+      for (const shift of shifts) {
         const x = left + shift * mapWidth;
         context.drawImage(image, x, top, mapWidth, mapHeight);
-        if (outlines && coastPath) {
+        if (graticule || (outlines && coastPath)) {
           const scale = mapWidth / 360;
           context.save();
           context.translate(x, top);
           context.scale(scale, scale);
-          context.lineJoin = "round";
-          context.lineCap = "round";
-          context.strokeStyle = "#eff6fc80";
-          context.lineWidth = 2.6 / scale;
-          context.stroke(coastPath);
-          context.strokeStyle = "#122335";
-          context.lineWidth = 1.05 / scale;
-          context.stroke(coastPath);
+          if (graticule) strokeGrid(context, gridPath, scale);
+          if (outlines && coastPath) strokeCoast(context, coastPath, scale);
           context.restore();
         }
-        context.beginPath();
-        context.arc(x + pinX, pinY, 5, 0, Math.PI * 2);
-        context.fillStyle = "#fcfbef";
-        context.fill();
-        context.strokeStyle = "#102332";
-        context.lineWidth = 2;
-        context.stroke();
+        if (x + pinX >= 0 && x + pinX <= client.width) pin = { x: x + pinX, y: pinY };
       }
+      const count = wind ? drawWind(context, client.width, client.height, wind, spacing, (x, y) => {
+        if (camera.zoom === 1 && (x < left + 12 || x > left + mapWidth - 12)) return;
+        return { lon: wrapLongitude((x - left) * 360 / mapWidth - 180), lat: 90 - (y - top) * 180 / mapHeight };
+      }, flatDirection, pin, selected) : 0;
+      element.dataset.arrows = String(count);
+      if (pin) drawPin(context, pin.x, pin.y);
     }
     const observer = new ResizeObserver(draw);
     observer.observe(element);
     draw();
     return () => observer.disconnect();
-  }, [image, camera, selected, outlines, coastPath]);
+  }, [image, camera, selected, outlines, coastPath, graticule, gridPath, wind, spacing]);
 
   function startPointer(event: PointerEvent<HTMLCanvasElement>) {
     if (!event.isPrimary || event.button !== 0) return;

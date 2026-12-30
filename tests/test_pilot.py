@@ -239,6 +239,18 @@ class PilotTests(unittest.TestCase):
             self.assertEqual(point["values"][0]["value"], round(math.hypot(eastward, northward), 2))
             self.assertEqual(point["values"][0]["eastward_mps"], round(eastward, 2))
             self.assertEqual(point["values"][0]["northward_mps"], round(northward, 2))
+            for scenario, source in [("ssp245", first), ("ssp585", second)]:
+                response = client.get("/api/v1/wind/2100-07.bin", params={"scenario": scenario})
+                self.assertEqual(response.headers["X-Product-Revision"], source.manifest["revision"])
+                self.assertEqual(response.headers["X-Content-SHA256"], sha256(response.content).hexdigest())
+                data = np.frombuffer(response.content, dtype="<f8")
+                rows, cols = source.grid.lat.size, source.grid.lon.size
+                np.testing.assert_array_equal(data[:3], [1, rows, cols])
+                np.testing.assert_array_equal(data[4:4+rows], source.grid.lat_bounds[:, 1])
+                np.testing.assert_array_equal(data[5+rows:5+rows+cols], source.grid.lon_bounds[:, 1])
+                np.testing.assert_array_equal(data[5+rows+cols:].reshape(2, rows, cols),
+                                              [component[6] for component in source.components])
+            self.assertEqual(client.get("/api/v1/wind/2099-12.bin").status_code, 404)
             delta = client.get("/api/v1/difference/series?lat=46.16&lon=-1.22&variable=wind").json()
             higher = math.hypot(*(float(field[0, row, col]) for field in second.components))
             self.assertEqual(delta["units"], "m/s")

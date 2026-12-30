@@ -8,6 +8,7 @@ import logging
 from pathlib import Path
 from typing import Annotated, Literal
 
+import numpy as np
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -168,6 +169,26 @@ def create_app(data_root: Path, web_root: Path):
             return Response(point_csv(result, current.manifest, period), media_type="text/csv",
                             headers={"Content-Disposition": f'attachment; filename="{filename}"'})
         return result
+
+    @app.get("/api/v1/wind/{month}.bin")
+    def wind_field(month: str, scenario: Scenario = DEFAULT_SCENARIO, model: Model = DEFAULT_MODEL):
+        """Native wind for view-dependent arrows. All blocks are little-endian float64."""
+        current = product(model, scenario, "wind")
+        index = next((i for i, frame in enumerate(current.manifest["frames"]) if frame["id"] == month), None)
+        if index is None or current.components is None:
+            raise HTTPException(404, detail="FRAME_UNAVAILABLE")
+        grid = current.grid
+        east, north = current.components
+        blocks = ([1, grid.lat.size, grid.lon.size],
+                  np.r_[grid.lat_bounds[:, 0], grid.lat_bounds[-1, 1]],
+                  np.r_[grid.lon_bounds[:, 0], grid.lon_bounds[-1, 1]],
+                  east[index], north[index])
+        payload = b"".join(np.asarray(block, dtype="<f8").tobytes() for block in blocks)
+        return Response(payload, media_type="application/octet-stream", headers={
+            "X-Product-Revision": current.manifest["revision"],
+            "X-Content-SHA256": sha256(payload).hexdigest(),
+            "Cache-Control": "no-store",
+        })
 
     @app.get("/api/v1/frames/{month}.png")
     def frame(month: str, scenario: Scenario = DEFAULT_SCENARIO, model: Model = DEFAULT_MODEL,
